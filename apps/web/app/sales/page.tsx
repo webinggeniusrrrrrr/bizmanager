@@ -11,7 +11,7 @@ export default async function SalesPage() {
     .select("business_id, role").eq("user_id", userId).limit(1).single();
   if (!membership) redirect("/setup");
   const { data: business } = await supabase.from("businesses")
-    .select("name, currency_code").eq("id", membership.business_id).single();
+    .select("name, currency_code, phone, email, address, logo_url, receipt_footer, receipt_show_phone, receipt_show_address, receipt_show_email").eq("id", membership.business_id).single();
   if (!business) throw new Error("Business workspace could not be loaded.");
   const [{ data: products, error: productError }, { data: customers, error: customerError }, { data: sales, error: salesError }] = await Promise.all([
     supabase.from("products").select("id,name,sku,unit,selling_price,stock_quantity,is_active").eq("business_id",membership.business_id).eq("is_active",true).order("name"),
@@ -19,5 +19,5 @@ export default async function SalesPage() {
     supabase.from("sales").select("id,receipt_number,status,payment_method,subtotal,discount,total,amount_paid,sold_at,customers(name),sale_items(item_name,quantity,line_total)").eq("business_id",membership.business_id).order("sold_at",{ascending:false}).limit(50)
   ]);
   if (productError || customerError || salesError) throw new Error("Sales data could not be loaded.");
-  return <SalesClient businessId={membership.business_id} businessName={business.name} currencyCode={business.currency_code} role={membership.role} initialProducts={products ?? []} customers={customers ?? []} initialSales={sales ?? []} />;
+  return <SalesClient businessId={membership.business_id} businessName={business.name} currencyCode={business.currency_code} businessProfile={{ phone: business.phone, email: business.email, address: business.address, logoUrl: business.logo_url, receiptFooter: business.receipt_footer, showPhone: business.receipt_show_phone, showEmail: business.receipt_show_email, showAddress: business.receipt_show_address }} role={membership.role} initialProducts={products ?? []} customers={customers ?? []} initialSales={sales ?? []} />;
 }

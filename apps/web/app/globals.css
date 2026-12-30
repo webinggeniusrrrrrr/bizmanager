@@ -98,3 +98,17 @@
 .sales-history{margin-top:15px}.sales-table{min-width:760px}.sales-table td{text-transform:capitalize}
 @media(max-width:900px){.sales-layout{grid-template-columns:1fr}.checkout-card{position:static}.sale-product-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.sales-content{padding:25px 14px 40px}.sale-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sale-product-option{padding:11px}.cart-line{grid-template-columns:minmax(0,1fr) 55px auto 16px}.cart-line input{width:55px}.sale-count{font-size:9px}.sales-content .products-title-row h1{font-size:22px}}
+
+
+/* Expenses and financial reports */
+.report-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:0 0 16px}
+.report-card{background:#fff;border:1px solid var(--line);border-radius:11px;padding:17px;min-width:0}
+.report-card span,.report-card small{display:block;color:var(--muted);font-size:10px}
+.report-card strong{display:block;font:800 21px Manrope,sans-serif;margin:12px 0 7px;overflow-wrap:anywhere}
+.report-card small{line-height:1.5}
+.report-breakdown{display:grid;gap:15px}
+.report-breakdown-row{display:grid;grid-template-columns:1fr auto;gap:7px 15px;align-items:center;font-size:11px}
+.report-breakdown-row b{font-size:11px}.report-breakdown-row span{font-weight:700}
+.report-breakdown-row i{grid-column:1/-1;height:6px;background:var(--green);border-radius:8px;display:block;max-width:100%}
+@media(max-width:760px){.report-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.report-card{padding:13px}.report-card strong{font-size:17px}}
+@media(max-width:420px){.report-grid{grid-template-columns:1fr 1fr}.report-card span{font-size:9px}.report-card strong{font-size:15px}}

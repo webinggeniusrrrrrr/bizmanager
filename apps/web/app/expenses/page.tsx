@@ -20,7 +20,7 @@ export default async function ExpensesPage(){
   if(!member||!["owner","manager"].includes(member.role))throw new Error("Only owners and managers can record expenses.");
   const category=String(formData.get("category")||"").trim(); const description=String(formData.get("description")||"").trim();
   const amount=Number(formData.get("amount")); const method=String(formData.get("payment_method")||"cash"); const date=String(formData.get("expense_date")||"");
-  if(!category||!description||!Number.isFinite(amount)||amount<=0||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))throw new Error("Enter valid expense details.");
+  if(!category||!description||!Number.isFinite(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("Enter valid expense details.");
   const {error:saveError}=await client.from("expenses").insert({business_id:businessId,category,description,amount,payment_method:method,expense_date:date,recorded_by:uid});
   if(saveError)throw new Error("Expense could not be saved: "+saveError.message);
   redirect("/expenses");

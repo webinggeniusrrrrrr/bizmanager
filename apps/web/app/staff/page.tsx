@@ -15,6 +15,23 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   supabase.from("business_members").select("id,user_id,role,created_at").eq("business_id",businessId).order("created_at",{ascending:true})
  ]);
  if(error) throw new Error("Team members could not be loaded.");
+ async function createInvitation(formData:FormData){
+  "use server";
+  const client=await createClient();
+  const {data:auth}=await client.auth.getClaims();
+  const uid=auth?.claims?.sub;
+  if(!uid) redirect("/login");
+  const {data:current}=await client.from("business_members").select("role").eq("business_id",businessId).eq("user_id",uid).single();
+  if(current?.role!=="owner") throw new Error("Only the business owner can invite staff.");
+  const email=String(formData.get("email")||"").trim().toLowerCase();
+  const role=String(formData.get("role")||"staff");
+  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new Error("Enter a valid email address.");
+  if(!["manager","cashier","staff"].includes(role)) throw new Error("Choose a valid staff role.");
+  const {data:token,error}=await client.rpc("create_business_invitation",{p_business_id:businessId,p_email:email,p_role:role});
+  if(error) throw new Error(error.message);
+  revalidatePath("/staff");
+  redirect("/staff?invite="+encodeURIComponent(String(token))+"&email="+encodeURIComponent(email));
+ }
  async function updateRole(formData:FormData){
   "use server"; const client=await createClient(); const {data:auth}=await client.auth.getClaims(); const uid=auth?.claims?.sub;if(!uid)redirect("/login");
   const {data:current}=await client.from("business_members").select("role").eq("business_id",businessId).eq("user_id",uid).single();
@@ -38,5 +55,5 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
  {params.invite&&params.email&&<section className="inventory-card invitation-result"><div className="inventory-card-heading"><div><h2>Invitation link created</h2><p>Send this link to {params.email}. It expires in 7 days and can only be used once by that email address.</p></div></div><input readOnly value={"https://bizmanager-top-techs-projects-ccc53e10.vercel.app/accept-invite?token="+params.invite}/><p className="inventory-footnote">The recipient must create or sign in to a BizManager account with the invited email address, then accept the invitation.</p></section>}
  <section className="inventory-card"><div className="inventory-card-heading"><div><h2>Team directory</h2><p>Role changes take effect across the business workspace.</p></div></div><div className="product-table-wrap"><table className="product-table staff-table"><thead><tr><th>TEAM MEMBER</th><th>ROLE</th><th>JOINED</th>{isOwner&&<th>MANAGE ACCESS</th>}</tr></thead><tbody>{(members||[]).map(member=><tr key={member.id}><td><b>{member.user_id===userId?"You":"Team member"}</b><small className="staff-id">{member.user_id.slice(0,8)}…</small></td><td><span className={"product-status "+(member.role==="owner"?"active":"low")}>{member.role.charAt(0).toUpperCase()+member.role.slice(1)}</span></td><td>{new Date(member.created_at).toLocaleDateString("en-NG")}</td>{isOwner&&<td>{member.user_id===userId?<span className="muted">Your owner access</span>:<div className="staff-actions"><form action={updateRole}><input type="hidden" name="member_id" value={member.id}/><select name="role" defaultValue={member.role} aria-label="Staff role"><option value="manager">Manager</option><option value="cashier">Cashier</option><option value="staff">Staff</option><option value="owner">Owner</option></select><button className="table-action">Save role</button></form><form action={removeMember}><input type="hidden" name="member_id" value={member.id}/><button className="table-action staff-remove">Remove</button></form></div>}</td>}</tr>)}{!members?.length&&<tr><td colSpan={isOwner?4:3} className="empty-products">No team members found.</td></tr>}</tbody></table></div></section>
  <section className="inventory-card"><div className="inventory-card-heading"><div><h2>Role permissions</h2><p>What each role can do in BizManager.</p></div></div><div className="role-permission-grid"><div><b>Owner</b><p>Full access, including staff roles and business administration.</p></div><div><b>Manager</b><p>Manage products, sales, customers, expenses and reports.</p></div><div><b>Cashier</b><p>Handle checkout, customers and customer repayments.</p></div><div><b>Staff</b><p>Basic workspace membership; restricted from management actions.</p></div></div></section>
- <p className="inventory-footnote">Staff invitations are not enabled yet. Team members must already have an account and be added through a secure invitation flow in a later update.</p></section></main>;
+ <p className="inventory-footnote">Invitation links are single-use and expire after 7 days. The invited person must sign in with the verified email address the invitation was sent to.</p></section></main>;
 }

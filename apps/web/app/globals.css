@@ -180,3 +180,39 @@
  .no-print{display:none!important}
 }
 @media(max-width:560px){.receipt-actions{align-items:flex-start;flex-direction:column}.receipt-actions>div{width:100%;justify-content:space-between}.printable-receipt{padding:16px}}
+
+/* Global feature drawer, responsive layout polish and motion */
+.feature-menu-trigger{position:fixed;right:22px;bottom:22px;z-index:80;display:flex;align-items:center;gap:9px;border:0;border-radius:999px;background:var(--green);color:#fff;padding:13px 18px;box-shadow:0 12px 34px rgba(7,92,62,.25);font-weight:700;font-size:12px;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease}
+.feature-menu-trigger:hover{transform:translateY(-3px);box-shadow:0 16px 38px rgba(7,92,62,.32)}
+.feature-menu-trigger span{font-size:19px;line-height:1}
+.feature-menu-backdrop{position:fixed;inset:0;z-index:88;border:0;background:rgba(12,25,18,.38);backdrop-filter:blur(2px);animation:menuFade .2s ease}
+.feature-drawer{position:fixed;z-index:89;right:0;top:0;height:100dvh;width:min(390px,92vw);background:#fff;border-left:1px solid var(--line);box-shadow:-20px 0 60px rgba(20,40,28,.15);padding:25px 20px 20px;display:flex;flex-direction:column;transform:translateX(105%);visibility:hidden;transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility .32s;overflow-y:auto}
+.feature-drawer.is-open{transform:translateX(0);visibility:visible}
+.feature-drawer-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:23px;border-bottom:1px solid var(--line)}
+.feature-drawer-brand{display:flex;align-items:center;gap:10px;font:800 16px Manrope,sans-serif}
+.feature-drawer-brand small{display:block;font:600 9px 'DM Sans';letter-spacing:1px;color:#89968e;margin-top:3px}
+.feature-menu-close{width:35px;height:35px;border:1px solid var(--line);border-radius:10px;background:#f8faf8;color:#536158;font-size:24px;cursor:pointer}
+.feature-drawer-intro{padding:24px 5px 17px}
+.feature-drawer-intro .eyebrow{margin:0 0 7px}
+.feature-drawer-intro h2{font:800 20px Manrope,sans-serif;letter-spacing:-.5px}
+.feature-drawer-intro p{margin:6px 0 0;color:var(--muted);font-size:11px}
+.feature-drawer-nav{display:grid;gap:5px}
+.feature-drawer-nav a{display:flex;align-items:center;gap:12px;padding:12px 11px;border:1px solid transparent;border-radius:11px;text-decoration:none;color:#536158;transition:background .18s ease,border-color .18s ease,transform .18s ease}
+.feature-drawer-nav a:hover{background:#f3f8f4;transform:translateX(-2px)}
+.feature-drawer-nav a.active{background:#eaf5ef;border-color:#d7ebde;color:var(--green)}
+.feature-drawer-icon{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border-radius:10px;background:#edf6f0;color:var(--green);font-size:19px}
+.feature-drawer-copy{min-width:0;display:grid;gap:4px}
+.feature-drawer-copy b{font-size:12px}
+.feature-drawer-copy small{font-size:10px;color:var(--muted)}
+.feature-drawer-arrow{margin-left:auto;font-size:22px;color:#a2afa6}
+.feature-drawer-foot{margin-top:auto;padding:20px 4px 3px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line)}
+.feature-drawer-foot>small{font-size:9px;color:#9aa59e;text-align:right}
+@keyframes menuFade{from{opacity:0}to{opacity:1}}
+@keyframes contentRise{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+.products-content,.content,.workspace-welcome,.workspace-next{animation:contentRise .42s ease both}
+.metric-card,.report-card,.inventory-card,.panel{transition:transform .2s ease,box-shadow .2s ease}
+.metric-card:hover,.report-card:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(25,55,37,.06)}
+button,a,input,select{ -webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #087a5040;outline-offset:2px}
+@media(max-width:720px){.feature-menu-trigger{right:14px;bottom:14px;padding:12px 15px}.feature-drawer{padding:19px 15px 16px}.feature-drawer-nav a{padding:11px 9px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}

@@ -1,0 +1,133 @@
+"use client";
+
+import Link from "next/link";
+import { FormEvent, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+
+type Product = {
+  id: string; name: string; sku: string | null; unit: string;
+  purchase_price: number | string; selling_price: number | string;
+  stock_quantity: number | string; low_stock_threshold: number | string;
+  is_active: boolean; created_at: string;
+};
+
+type Props = {
+  businessId: string; businessName: string; currencyCode: string;
+  role: string; initialProducts: Product[];
+};
+
+const money = (value: number | string, currency: string) =>
+  new Intl.NumberFormat("en-NG", { style: "currency", currency, maximumFractionDigits: 2 }).format(Number(value || 0));
+
+export default function ProductsClient({ businessId, businessName, currencyCode, role, initialProducts }: Props) {
+  const router = useRouter();
+  const supabase = useMemo(() => createClient(), []);
+  const [products, setProducts] = useState(initialProducts);
+  const [search, setSearch] = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [form, setForm] = useState({ name: "", sku: "", unit: "unit", purchase: "0", selling: "0", stock: "0", threshold: "5" });
+  const [adjustment, setAdjustment] = useState({ productId: "", change: "", type: "purchase", note: "" });
+  const canManage = role === "owner" || role === "manager";
+  const filtered = products.filter((p) => `${p.name} ${p.sku ?? ""}`.toLowerCase().includes(search.toLowerCase()));
+  const lowStock = products.filter((p) => p.is_active && Number(p.stock_quantity) <= Number(p.low_stock_threshold)).length;
+
+  async function addProduct(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError(""); setMessage("");
+    const name = form.name.trim();
+    if (!name) { setError("Enter a product name."); setBusy(false); return; }
+    const numbers = [form.purchase, form.selling, form.stock, form.threshold].map(Number);
+    if (numbers.some((n) => !Number.isFinite(n) || n < 0)) { setError("Prices and stock values must be zero or higher."); setBusy(false); return; }
+    const { error: saveError } = await supabase.rpc("create_product_with_stock", {
+      p_business_id: businessId, p_name: name, p_sku: form.sku, p_unit: form.unit,
+      p_purchase_price: numbers[0], p_selling_price: numbers[1],
+      p_stock_quantity: numbers[2], p_low_stock_threshold: numbers[3],
+    });
+    if (saveError) setError(saveError.message);
+    else {
+      setMessage("Product added and opening stock recorded.");
+      setForm({ name: "", sku: "", unit: "unit", purchase: "0", selling: "0", stock: "0", threshold: "5" });
+      setShowForm(false); router.refresh();
+    }
+    setBusy(false);
+  }
+
+  async function adjustStock(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError(""); setMessage("");
+    const change = Number(adjustment.change);
+    if (!adjustment.productId || !Number.isFinite(change) || change === 0) {
+      setError("Choose a product and enter a non-zero stock change."); setBusy(false); return;
+    }
+    const { error: adjustError } = await supabase.rpc("adjust_product_stock", {
+      p_business_id: businessId, p_product_id: adjustment.productId,
+      p_quantity_change: change, p_movement_type: adjustment.type, p_note: adjustment.note,
+    });
+    if (adjustError) setError(adjustError.message);
+    else {
+      setMessage("Stock updated and movement recorded.");
+      setAdjustment({ productId: "", change: "", type: "purchase", note: "" });
+      router.refresh();
+    }
+    setBusy(false);
+  }
+
+  async function toggleActive(product: Product) {
+    setBusy(true); setError(""); setMessage("");
+    const { error: updateError } = await supabase.from("products")
+      .update({ is_active: !product.is_active }).eq("id", product.id).eq("business_id", businessId);
+    if (updateError) setError(updateError.message);
+    else { setProducts((old) => old.map((p) => p.id === product.id ? { ...p, is_active: !p.is_active } : p)); setMessage("Product status updated."); }
+    setBusy(false);
+  }
+
+  return <main className="products-page">
+    <header className="products-header">
+      <Link href="/dashboard" className="products-brand"><span className="brand-mark">B</span><span>BizManager<small>{businessName}</small></span></Link>
+      <nav><Link href="/dashboard">Overview</Link><span className="current">Products &amp; inventory</span></nav>
+      <Link className="secondary-button" href="/dashboard">Back to dashboard</Link>
+    </header>
+    <section className="products-content">
+      <div className="products-title-row"><div><p className="eyebrow">INVENTORY MANAGEMENT</p><h1>Products &amp; inventory</h1><p className="muted">Keep your product list, prices and stock levels up to date.</p></div>
+        {canManage && <button className="primary-button" onClick={() => setShowForm(!showForm)}>{showForm ? "Close form" : "+ Add product"}</button>}
+      </div>
+      <div className="inventory-stats">
+        <div><span>All products</span><b>{products.length}</b></div>
+        <div><span>Active products</span><b>{products.filter((p) => p.is_active).length}</b></div>
+        <div><span>Low stock alerts</span><b className={lowStock ? "stock-alert" : ""}>{lowStock}</b></div>
+      </div>
+      {error && <p className="inventory-message error">{error}</p>}
+      {message && <p className="inventory-message success">{message}</p>}
+      {showForm && canManage && <section className="inventory-card"><div className="inventory-card-heading"><h2>Add a product</h2><span>New inventory item</span></div>
+        <form className="product-form" onSubmit={addProduct}>
+          <label>Product name<input required maxLength={160} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Classic T-shirt" /></label>
+          <label>SKU (optional)<input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} placeholder="e.g. TS-001" /></label>
+          <label>Unit<input value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder="unit, pack, bottle..." /></label>
+          <label>Cost price<input type="number" min="0" step="0.01" value={form.purchase} onChange={(e) => setForm({ ...form, purchase: e.target.value })} /></label>
+          <label>Selling price<input type="number" min="0" step="0.01" value={form.selling} onChange={(e) => setForm({ ...form, selling: e.target.value })} /></label>
+          <label>Opening stock<input type="number" min="0" step="0.01" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} /></label>
+          <label>Low-stock alert at<input type="number" min="0" step="0.01" value={form.threshold} onChange={(e) => setForm({ ...form, threshold: e.target.value })} /></label>
+          <div className="form-actions"><button className="primary-button" disabled={busy}>{busy ? "Saving..." : "Save product"}</button></div>
+        </form>
+      </section>}
+      {canManage && <section className="inventory-card"><div className="inventory-card-heading"><h2>Adjust stock</h2><span>Every adjustment is recorded</span></div>
+        <form className="stock-adjust-form" onSubmit={adjustStock}>
+          <label>Product<select required value={adjustment.productId} onChange={(e) => setAdjustment({ ...adjustment, productId: e.target.value })}><option value="">Select product</option>{products.filter((p) => p.is_active).map((p) => <option key={p.id} value={p.id}>{p.name} · {Number(p.stock_quantity)} {p.unit}</option>)}</select></label>
+          <label>Stock change<input required type="number" step="0.01" value={adjustment.change} onChange={(e) => setAdjustment({ ...adjustment, change: e.target.value })} placeholder="+10 to add, -2 to remove" /></label>
+          <label>Reason<select value={adjustment.type} onChange={(e) => setAdjustment({ ...adjustment, type: e.target.value })}><option value="purchase">New stock / purchase</option><option value="return">Customer return</option><option value="adjustment">Stock correction</option><option value="damage">Damaged / lost</option></select></label>
+          <label>Note (optional)<input value={adjustment.note} onChange={(e) => setAdjustment({ ...adjustment, note: e.target.value })} placeholder="Reason for adjustment" /></label>
+          <button className="primary-button" disabled={busy}>{busy ? "Updating..." : "Update stock"}</button>
+        </form>
+      </section>}
+      <section className="inventory-card product-list-card"><div className="inventory-card-heading"><div><h2>Product list</h2><p>Prices and current stock quantities</p></div><input className="product-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products..." /></div>
+        <div className="product-table-wrap"><table className="product-table"><thead><tr><th>PRODUCT</th><th>COST</th><th>SELLING PRICE</th><th>IN STOCK</th><th>STATUS</th>{canManage && <th>ACTION</th>}</tr></thead>
+          <tbody>{filtered.map((p) => <tr key={p.id}><td><b>{p.name}</b><small>{p.sku || "No SKU"}</small></td><td>{money(p.purchase_price, currencyCode)}</td><td>{money(p.selling_price, currencyCode)}</td><td><b>{Number(p.stock_quantity).toLocaleString("en-NG")} {p.unit}</b><small>Alert at {Number(p.low_stock_threshold)}</small></td><td><span className={p.is_active ? (Number(p.stock_quantity) <= Number(p.low_stock_threshold) ? "product-status low" : "product-status active") : "product-status inactive"}>{!p.is_active ? "Archived" : Number(p.stock_quantity) <= Number(p.low_stock_threshold) ? "Low stock" : "In stock"}</span></td>{canManage && <td><button className="table-action" disabled={busy} onClick={() => toggleActive(p)}>{p.is_active ? "Archive" : "Restore"}</button></td>}</tr>)}
+          {filtered.length === 0 && <tr><td colSpan={canManage ? 6 : 5} className="empty-products">{products.length ? "No products match your search." : "No products yet. Add your first product to start tracking inventory."}</td></tr>}</tbody>
+        </table></div>
+      </section>
+      <p className="inventory-footnote">Stock changes are saved to your business workspace. Negative stock is blocked.</p>
+    </section>
+  </main>;
+}

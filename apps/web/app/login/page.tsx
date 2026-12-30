@@ -6,16 +6,21 @@ export default function LoginPage() {
   const [mode,setMode]=useState<"signin"|"signup">("signin");
   const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
   const [busy,setBusy]=useState(false); const [message,setMessage]=useState(""); const [error,setError]=useState("");
+  function getDestination() {
+    const requested=new URLSearchParams(window.location.search).get("next");
+    return requested && requested.startsWith("/") && !requested.startsWith("//") ? requested : "/dashboard";
+  }
   async function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage(""); setError("");
     try {
       const supabase=createClient();
+      const destination=getDestination();
       const result=mode==="signin"
         ? await supabase.auth.signInWithPassword({email:email.trim(),password})
-        : await supabase.auth.signUp({email:email.trim(),password});
+        : await supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:window.location.origin+destination}});
       if(result.error) throw result.error;
-      if(mode==="signup"&&!result.data.session) setMessage("Account created. Check your email to confirm your address, then sign in.");
-      else window.location.assign("/dashboard");
+      if(mode==="signup"&&!result.data.session) setMessage("Account created. Confirm your email using the link sent to you, then return to your invitation link and sign in.");
+      else window.location.assign(destination);
     } catch(err) { setError(err instanceof Error?err.message:"Unable to continue. Please try again."); }
     finally { setBusy(false); }
   }

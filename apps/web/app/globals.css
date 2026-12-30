@@ -117,3 +117,12 @@
 .debt-payment-form input,.debt-payment-form select{min-width:0;width:100%;font-size:10px;padding:8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:inherit}
 .debt-payment-form input[name="note"]{grid-column:1/-1}
 .debt-payment-form button{grid-column:1/-1;padding:8px;font-size:10px}
+
+/* Staff management */
+.staff-table{min-width:760px}.staff-id{display:block;color:var(--muted);font-size:9px;margin-top:4px}
+.staff-actions{display:flex;align-items:center;gap:10px}.staff-actions form{display:flex;align-items:center;gap:7px}
+.staff-actions select{border:1px solid var(--line);border-radius:6px;padding:7px;background:#fff;color:var(--ink);font-size:10px}
+.staff-remove{color:#b6535b}.role-permission-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.role-permission-grid>div{background:#f8faf8;border:1px solid var(--line);border-radius:9px;padding:14px}
+.role-permission-grid b{font-size:11px;color:var(--green)}.role-permission-grid p{font-size:10px;line-height:1.6;color:var(--muted);margin:7px 0 0}
+@media(max-width:760px){.role-permission-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.staff-actions{align-items:flex-start;flex-direction:column}}

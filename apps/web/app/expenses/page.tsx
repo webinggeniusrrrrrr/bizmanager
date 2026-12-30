@@ -10,7 +10,7 @@ export default async function ExpensesPage(){
  if(!members?.length)redirect("/setup");
  const businessId=members[0].business_id as string; const role=members[0].role as string;
  const {data:business}=await supabase.from("businesses").select("name,currency_code").eq("id",businessId).single();
- const {data:expenses,error}=await supabase.from("expenses").select("id,category,description,amount,payment_method,expense_date").eq("business_id",businessId).order("expense_date",{ascending:false}).limit(100);
+ const canManage=["owner","manager"].includes(role); const {data:expenses,error}=canManage?await supabase.from("expenses").select("id,category,description,amount,payment_method,expense_date").eq("business_id",businessId).order("expense_date",{ascending:false}).limit(100):{data:[],error:null};
  if(error)throw new Error("Unable to load expenses.");
  async function addExpense(formData:FormData){
   "use server";
@@ -26,7 +26,6 @@ export default async function ExpensesPage(){
   redirect("/expenses");
  }
  const money=(n:number|string)=>new Intl.NumberFormat("en-NG",{style:"currency",currency:business?.currency_code||"NGN",maximumFractionDigits:2}).format(Number(n||0));
- const canManage=["owner","manager"].includes(role);
  return <main className="products-page"><header className="products-header"><Link href="/dashboard" className="products-brand"><span className="brand-mark">B</span><span>BizManager<small>{business?.name}</small></span></Link><nav><Link href="/dashboard">Overview</Link><Link href="/products">Products</Link><Link href="/sales">Sales</Link><span className="current">Expenses</span><Link href="/reports">Reports</Link></nav><Link className="secondary-button" href="/dashboard">Back to dashboard</Link></header>
  <section className="products-content"><div className="products-title-row"><div><p className="eyebrow">COST MANAGEMENT</p><h1>Expenses</h1><p className="muted">Record and review business operating costs.</p></div><span className="sale-count">{expenses?.length||0} recent records</span></div>
  {canManage?<section className="inventory-card"><div className="inventory-card-heading"><div><h2>Record an expense</h2><p>Save a business cost with its category and payment details.</p></div></div><form action={addExpense} className="product-form">

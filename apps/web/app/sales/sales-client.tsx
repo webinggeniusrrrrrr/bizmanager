@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -15,7 +15,7 @@ const customerName=(s:Sale)=>Array.isArray(s.customers)?s.customers[0]?.name:s.c
 
 export default function SalesClient({businessId,businessName,currencyCode,role,initialProducts,customers,initialSales}:Props){
  const router=useRouter(); const supabase=useMemo(()=>createClient(),[]);
- const [products]=useState(initialProducts); const [sales]=useState(initialSales);
+ const [products,setProducts]=useState(initialProducts); const [sales,setSales]=useState(initialSales);\n useEffect(()=>{setProducts(initialProducts);setSales(initialSales)},[initialProducts,initialSales]);
  const [cart,setCart]=useState<CartLine[]>([]); const [search,setSearch]=useState("");
  const [customerId,setCustomerId]=useState(""); const [payment,setPayment]=useState("cash");
  const [paid,setPaid]=useState(""); const [discount,setDiscount]=useState("0"); const [notes,setNotes]=useState("");

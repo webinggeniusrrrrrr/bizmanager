@@ -128,3 +128,23 @@
 @media(max-width:760px){.role-permission-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.staff-actions{align-items:flex-start;flex-direction:column}}
 
 .invitation-result input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:12px;background:#f8faf8;color:var(--ink);font-size:12px}
+
+/* Business profile and receipt settings */
+.settings-content{max-width:1000px}
+.settings-form{display:grid;gap:16px}
+.settings-form .inventory-card{margin:0}
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:20px}
+.settings-grid label,.settings-footer-label{display:grid;gap:7px;font-size:11px;font-weight:700;color:#536158}
+.settings-grid input,.settings-grid select,.settings-grid textarea,.settings-footer-label textarea{width:100%;border:1px solid #dfe8e1;border-radius:8px;padding:11px 12px;background:#fff;color:var(--ink);font:400 12px 'DM Sans',sans-serif;outline:none}
+.settings-grid input:focus,.settings-grid select:focus,.settings-grid textarea:focus,.settings-footer-label textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px #087a5018}
+.settings-grid small,.settings-footer-label small{font-size:10px;color:var(--muted);font-weight:400;line-height:1.5}
+.settings-wide{grid-column:1/-1}
+.receipt-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}
+.receipt-options label{display:flex;align-items:center;gap:8px;font-size:11px;color:#536158}
+.receipt-options input{accent-color:var(--green);width:15px;height:15px}
+.settings-footer-label{margin-top:8px}
+.settings-actions{display:flex;justify-content:flex-end}
+.settings-actions .primary-button{padding:13px 20px}
+.settings-success{max-width:1000px;margin:0 0 16px}
+.settings-form input:disabled,.settings-form select:disabled,.settings-form textarea:disabled{background:#f7f9f7;color:#87928b;cursor:not-allowed}
+@media(max-width:650px){.settings-grid{grid-template-columns:1fr}.settings-wide{grid-column:auto}.receipt-options{grid-template-columns:1fr;gap:13px}.settings-actions .primary-button{width:100%}}

@@ -25,7 +25,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   if(current?.role!=="owner") throw new Error("Only the business owner can invite staff.");
   const email=String(formData.get("email")||"").trim().toLowerCase();
   const role=String(formData.get("role")||"staff");
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new Error("Enter a valid email address.");
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid email address.");
   if(!["manager","cashier","staff"].includes(role)) throw new Error("Choose a valid staff role.");
   const {data:token,error}=await client.rpc("create_business_invitation",{p_business_id:businessId,p_email:email,p_role:role});
   if(error) throw new Error(error.message);

@@ -85,7 +85,7 @@ create table if not exists public.sales (
   created_at timestamptz not null default now(),
   unique (business_id, receipt_number),
   unique (id, business_id),
-  foreign key (customer_id, business_id) references public.customers(id, business_id) on delete set null
+  foreign key (customer_id, business_id) references public.customers(id, business_id) on delete restrict
 );
 
 create table if not exists public.sale_items (
@@ -101,7 +101,7 @@ create table if not exists public.sale_items (
   line_total numeric(14,2) not null check (line_total >= 0),
   created_at timestamptz not null default now(),
   foreign key (sale_id, business_id) references public.sales(id, business_id) on delete cascade,
-  foreign key (product_id, business_id) references public.products(id, business_id) on delete set null
+  foreign key (product_id, business_id) references public.products(id, business_id) on delete restrict
 );
 
 create table if not exists public.expenses (
@@ -141,7 +141,7 @@ create table if not exists public.customer_debts (
   status text not null default 'open' check (status in ('open','partially_paid','paid','cancelled')),
   created_at timestamptz not null default now(),
   foreign key (customer_id, business_id) references public.customers(id, business_id) on delete cascade,
-  foreign key (sale_id, business_id) references public.sales(id, business_id) on delete set null
+  foreign key (sale_id, business_id) references public.sales(id, business_id) on delete restrict
 );
 
 create table if not exists public.debt_payments (

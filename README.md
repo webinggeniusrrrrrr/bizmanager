@@ -7,13 +7,12 @@ Business management platform by Erocore Technologies.
 **Initial currency:** NGN (configurable per business)
 
 ## Project structure
-
-- `apps/web` — Next.js web dashboard prototype
+- `apps/web` — Next.js dashboard with Supabase authentication and business onboarding
 - `apps/android` — Native Android application scaffold (Kotlin + Jetpack Compose)
 - `docs` — Product and technical specifications
+- `supabase/migrations` — database schema and onboarding automation
 
 ## MVP modules
-
 1. Business onboarding and profile
 2. Dashboard: sales, expenses, estimated profit
 3. Products and inventory
@@ -24,20 +23,11 @@ Business management platform by Erocore Technologies.
 8. Staff roles and subscriptions (later MVP milestones)
 
 ## Development status
+The Supabase project and initial database are provisioned. The web app now includes email/password authentication, cookie-based sessions, first-business onboarding and a protected workspace page. Sales, inventory, expenses, offline sync, payments and production deployment remain in development.
 
-The repository starts with a frontend prototype and Android project scaffold. Cloud authentication, database persistence, offline sync, payments and production deployment are not yet configured.
-
-## Web app
-
-See `apps/web/README.md`. The dashboard currently uses sample data and is not connected to a live backend.
-
-## Android app
-
-See `apps/android/README.md`. Open the Android project in Android Studio and use a compatible Android Gradle Plugin/JDK setup.
-
-## Security principles
-
+## Security
 - Never commit API keys, service-role keys, passwords or signing credentials.
+- The browser uses only the Supabase publishable key.
 - Enforce tenant isolation in the database using row-level security.
 - Validate permissions on the server; hiding UI controls is not authorization.
-- Treat dashboard figures as estimates until all sales, refunds, costs and expenses are reconciled.
+- Treat financial metrics as estimates until sales, refunds, costs and expenses are reconciled.

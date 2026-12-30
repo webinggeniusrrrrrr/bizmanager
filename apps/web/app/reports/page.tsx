@@ -7,6 +7,7 @@ export default async function ReportsPage(){
  if(!userId)redirect("/login");
  const {data:members}=await supabase.from("business_members").select("business_id,role").eq("user_id",userId).limit(1);
  if(!members?.length)redirect("/setup");
+ if(!["owner","manager"].includes(members[0].role))redirect("/dashboard");
  const businessId=members[0].business_id as string;
  const {data:business}=await supabase.from("businesses").select("name,currency_code").eq("id",businessId).single();
  const now=new Date(); const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit"}).formatToParts(now);

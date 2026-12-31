@@ -18,7 +18,7 @@ export default async function SalesPage() {
   const [{ data: products, error: productError }, { data: customers, error: customerError }, { data: sales, error: salesError }] = await Promise.all([
     supabase.from("products").select("id,name,sku,selling_price,is_active").eq("business_id",membership.business_id).eq("is_active",true).order("name"),
     supabase.from("customers").select("id,name,phone").eq("business_id",membership.business_id).order("name"),
-    supabase.from("sales").select("id,receipt_number,status,payment_method,subtotal,discount,total,amount_paid,sold_at,customers(name),sale_items(item_name,quantity,line_total)").eq("business_id",membership.business_id).order("sold_at",{ascending:false}).limit(50)
+    supabase.from("sales").select("id,receipt_number,status,payment_method,subtotal,discount,total,amount_paid,sold_at,customers(name),sale_items(item_name,quantity,unit_type,line_total)").eq("business_id",membership.business_id).order("sold_at",{ascending:false}).limit(50)
   ]);
   if (productError || customerError || salesError) throw new Error("Sales data could not be loaded.");
   return <SalesClient businessId={membership.business_id} businessName={business.name} currencyCode={business.currency_code} exchangeRate={exchangeRate} businessProfile={{ phone: business.phone, address: business.address, logoUrl: business.logo_url, receiptFooter: business.receipt_footer, showPhone: business.receipt_show_phone, showAddress: business.receipt_show_address }} role={membership.role} initialProducts={products ?? []} customers={customers ?? []} initialSales={sales ?? []} />;

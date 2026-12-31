@@ -9,10 +9,10 @@ const esc = (value: string) => value
   .replace(/₦/g, "NGN ")
   .replace(/[–—]/g, "-")
   .replace(/·/g, "-")
-  .replace(/[^\\x20-\\x7E]/g, "?")
-  .replace(/\\\\/g, "\\\\\\\\")
-  .replace(/\\(/g, "\\\\(")
-  .replace(/\\)/g, "\\\\)");
+  .replace(/[^\x20-\x7E]/g, "?")
+  .replace(/\\/g, "\\\\")
+  .replace(/\(/g, "\\(")
+  .replace(/\)/g, "\\)");
 
 const rgb = (r: number, g: number, b: number) => `${r} ${g} ${b}`;
 const rect = (x: number, y: number, w: number, h: number, color: string) =>

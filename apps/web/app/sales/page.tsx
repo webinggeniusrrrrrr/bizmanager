@@ -16,7 +16,7 @@ export default async function SalesPage() {
   if (!business) throw new Error("Business workspace could not be loaded.");
   const exchangeRate = await getNgnExchangeRate(business.currency_code || "NGN");
   const [{ data: products, error: productError }, { data: customers, error: customerError }, { data: sales, error: salesError }] = await Promise.all([
-    supabase.from("products").select("id,name,sku,unit,selling_price,stock_quantity,is_active").eq("business_id",membership.business_id).eq("is_active",true).order("name"),
+    supabase.from("products").select("id,name,sku,selling_price,is_active").eq("business_id",membership.business_id).eq("is_active",true).order("name"),
     supabase.from("customers").select("id,name,phone").eq("business_id",membership.business_id).order("name"),
     supabase.from("sales").select("id,receipt_number,status,payment_method,subtotal,discount,total,amount_paid,sold_at,customers(name),sale_items(item_name,quantity,line_total)").eq("business_id",membership.business_id).order("sold_at",{ascending:false}).limit(50)
   ]);

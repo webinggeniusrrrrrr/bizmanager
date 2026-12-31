@@ -13,6 +13,7 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     if (!isPaidPlan(body.plan)) return NextResponse.json({ error: "Choose a valid paid plan." }, { status: 400 });
+    const plan = body.plan as keyof typeof PLAN_PRICES;
 
     const { data: member } = await supabase.from("business_members")
       .select("business_id,role").eq("user_id", userId).limit(1).single();
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
     if (!email) return NextResponse.json({ error: "Your account needs a valid email address for payment." }, { status: 400 });
 
     const reference = "BM-" + crypto.randomUUID().replaceAll("-", "");
-    const amount = PLAN_PRICES[body.plan];
+    const amount = PLAN_PRICES[plan];
     const origin = new URL(request.url).origin;
 
     const { error: paymentError } = await admin.from("subscription_payments").insert({
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
         currency: "NGN",
         reference,
         callback_url: origin + "/subscription?reference=" + encodeURIComponent(reference),
-        metadata: { business_id: member.business_id, subscription_id: subscription.id, plan_code: body.plan }
+        metadata: { business_id: member.business_id, subscription_id: subscription.id, plan_code: plan }
       }),
       cache: "no-store"
     });

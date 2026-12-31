@@ -57,7 +57,11 @@ private val pages = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.navigationBarColor = Green.toArgb()\n        window.isNavigationBarContrastEnforced = false\n        window.statusBarColor = Color.White.toArgb()\n        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR\n        setContent { BizManagerApp(AuthRepository(applicationContext)) }
+        window.navigationBarColor = Green.toArgb()
+        window.isNavigationBarContrastEnforced = false
+        window.statusBarColor = Color.White.toArgb()
+        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        setContent { BizManagerApp(AuthRepository(applicationContext)) }
     }
 }
 
@@ -488,6 +492,7 @@ private fun SalesCheckoutScreen(workspace: BusinessWorkspace, repository: AuthRe
     var error by remember { mutableStateOf("") }
     var receipt by remember { mutableStateOf<SaleReceipt?>(null) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val formatter = remember(workspace.currencyCode) {
         java.text.NumberFormat.getCurrencyInstance(java.util.Locale("en", "NG")).apply {
             currency = java.util.Currency.getInstance(workspace.currencyCode)

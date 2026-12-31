@@ -30,7 +30,7 @@ export default function FeatureMenu() {
       {open && <button className="feature-menu-backdrop" aria-label="Close menu" onClick={() => setOpen(false)} />}
       <aside className={`feature-drawer ${open ? "is-open" : ""}`} aria-hidden={!open}>
         <div className="feature-drawer-head">
-          <div className="feature-drawer-brand"><span className="brand-mark">B</span><span>BizManager<small>ERocore Technologies</small></span></div>
+          <div className="feature-drawer-brand"><img src="/bizmanager-logo.png" alt="" width="42" height="42" style={{ objectFit: "contain", flexShrink: 0 }} /><span>BizManager<small>ERocore Technologies</small></span></div>
           <button type="button" className="feature-menu-close" aria-label="Close menu" onClick={() => setOpen(false)}>×</button>
         </div>
         <div className="feature-drawer-intro"><span className="eyebrow">WORKSPACE MENU</span><h2>Everything in one place</h2><p>Choose a tool to manage your business.</p></div>

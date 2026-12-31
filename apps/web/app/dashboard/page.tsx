@@ -88,7 +88,7 @@ export default async function DashboardPage() {
 
       <div className="dashboard-metrics">
         <article className="dashboard-metric dashboard-metric-primary"><span>Sales today</span><strong>{money(todaySalesTotal)}</strong><small>{todaySales.length} completed {todaySales.length === 1 ? "sale" : "sales"}</small><span className="dashboard-metric-icon">↗</span></article>
-        {canViewExpenses && <article className="dashboard-metric"><span>Expenses today</span><strong>{money(todayExpensesTotal)}</strong><small>Expenses recorded today</small><span className="dashboard-metric-icon">−</span></article>
+        {canViewExpenses && <article className="dashboard-metric"><span>Expenses today</span><strong>{money(todayExpensesTotal)}</strong><small>Expenses recorded today</small><span className="dashboard-metric-icon">−</span></article>}
         <article className="dashboard-metric dashboard-metric-primary"><span>Sales this month</span><strong>{money(salesTotal)}</strong><small>{monthSales.length} completed {monthSales.length === 1 ? "sale" : "sales"}</small><span className="dashboard-metric-icon">↗</span></article>
         {canViewExpenses && <article className="dashboard-metric"><span>Expenses this month</span><strong>{money(expensesTotal)}</strong><small>Recorded operating costs</small><span className="dashboard-metric-icon">−</span></article>}
         <article className="dashboard-metric"><span>Outstanding debts</span><strong>{money(outstanding)}</strong><small>Unpaid customer balances</small><span className="dashboard-metric-icon">◷</span></article>

@@ -38,22 +38,38 @@ export default async function BusinessSettingsPage({ searchParams }: { searchPar
     const phone = String(formData.get("phone") || "").trim();
     const email = String(formData.get("email") || "").trim();
     const address = String(formData.get("address") || "").trim();
-    const logoUrl = String(formData.get("logo_url") || "").trim();
+    const logoFile = formData.get("logo_file");
     const footer = String(formData.get("receipt_footer") || "").trim();
     if (!name || name.length > 120) throw new Error("Enter a business name up to 120 characters.");
     if (!currencies.includes(currency)) throw new Error("Choose a supported currency.");
     if (!timezones.includes(timezone)) throw new Error("Choose a supported time zone.");
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid business email.");
-    if (logoUrl && !/^https:\/\//i.test(logoUrl)) throw new Error("Logo URL must begin with https://.");
     if (footer.length > 240) throw new Error("Receipt footer must be 240 characters or fewer.");
 
-    const { error: updateError } = await client.from("businesses").update({
+    let logoUrl: string | null | undefined;
+    if (logoFile instanceof File && logoFile.size > 0) {
+      const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
+      if (!allowedTypes.includes(logoFile.type)) throw new Error("Upload a PNG, JPG or WebP logo image.");
+      if (logoFile.size > 2 * 1024 * 1024) throw new Error("Logo image must be 2MB or smaller.");
+      const extension = logoFile.type === "image/png" ? "png" : logoFile.type === "image/webp" ? "webp" : "jpg";
+      const objectPath = businessId + "/" + crypto.randomUUID() + "." + extension;
+      const { error: uploadError } = await client.storage.from("business-logos").upload(objectPath, logoFile, {
+        contentType: logoFile.type, cacheControl: "3600", upsert: false
+      });
+      if (uploadError) throw new Error("Logo upload failed: " + uploadError.message);
+      logoUrl = client.storage.from("business-logos").getPublicUrl(objectPath).data.publicUrl;
+    }
+    if (footer.length > 240) throw new Error("Receipt footer must be 240 characters or fewer.");
+
+    const updatePayload: Record<string, unknown> = {
       name, category, currency_code: currency, timezone,
-      phone: phone || null, email: email || null, address: address || null, logo_url: logoUrl || null,
+      phone: phone || null, email: email || null, address: address || null,
       receipt_footer: footer, receipt_show_phone: formData.get("receipt_show_phone") === "on",
       receipt_show_address: formData.get("receipt_show_address") === "on",
       receipt_show_email: formData.get("receipt_show_email") === "on"
-    }).eq("id", businessId);
+    };
+    if (logoUrl !== undefined) updatePayload.logo_url = logoUrl;
+    const { error: updateError } = await client.from("businesses").update(updatePayload).eq("id", businessId);
     if (updateError) throw new Error("Settings could not be saved: " + updateError.message);
     revalidatePath("/dashboard");
     revalidatePath("/settings/business");
@@ -81,7 +97,12 @@ export default async function BusinessSettingsPage({ searchParams }: { searchPar
             <label>Business phone<input name="phone" type="tel" maxLength={40} defaultValue={business.phone || ""} placeholder="+234..." disabled={!canEdit}/></label>
             <label>Business email<input name="email" type="email" maxLength={254} defaultValue={business.email || ""} placeholder="business@example.com" disabled={!canEdit}/></label>
             <label className="settings-wide">Business address<textarea name="address" rows={2} maxLength={500} defaultValue={business.address || ""} placeholder="Street, city, country" disabled={!canEdit}/></label>
-            <label className="settings-wide">Logo image URL<input name="logo_url" type="url" defaultValue={business.logo_url || ""} placeholder="https://example.com/logo.png" disabled={!canEdit}/><small>Use a secure public image URL. File upload can be added later.</small></label>
+            <div className="settings-wide">
+              <label htmlFor="business-logo">Business logo</label>
+              {business.logo_url && <div className="business-logo-preview"><img src={business.logo_url} alt="Current business logo" width="96" height="96" style={{objectFit:"contain",borderRadius:12}} /></div>}
+              <input id="business-logo" name="logo_file" type="file" accept="image/png,image/jpeg,image/webp" disabled={!canEdit}/>
+              <small>Upload a PNG, JPG or WebP image (maximum 2MB). Your logo will appear on business receipts. Leave this empty to keep the current logo.</small>
+            </div>
           </div>
         </section>
         <section className="inventory-card">

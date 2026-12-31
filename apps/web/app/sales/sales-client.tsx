@@ -29,8 +29,9 @@ export default function SalesClient({businessId,businessName,currencyCode,exchan
  const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [receipt,setReceipt]=useState<Receipt|null>(null);
  const canSell=["owner","manager","cashier"].includes(role);
  const subtotal=cart.reduce((sum,line)=>sum+Number(line.product.selling_price)*line.quantity,0);
- const total=Math.max(0,subtotal-Math.max(0,Number(discount)||0));
- const amountPaid=payment==="credit"?(paid===""?0:Number(paid)):total;
+ const discountBase=Math.max(0,Number(discount)||0)/exchangeRate;
+ const total=Math.max(0,subtotal-discountBase);
+ const amountPaid=payment==="credit"?(paid===""?0:Number(paid)/exchangeRate):total;
  const balance=Math.max(0,total-amountPaid);
  const available=products.filter(p=>Number(p.stock_quantity)>0 && (p.name+" "+(p.sku||"")).toLowerCase().includes(search.toLowerCase()));
  function add(product:Product){setCart(old=>{const found=old.find(x=>x.product.id===product.id);if(found){if(found.quantity+1>Number(product.stock_quantity))return old;return old.map(x=>x.product.id===product.id?{...x,quantity:x.quantity+1}:x)}return [...old,{product,quantity:1}]})}
@@ -40,7 +41,7 @@ export default function SalesClient({businessId,businessName,currencyCode,exchan
   e.preventDefault();setBusy(true);setError("");setReceipt(null);
   if(!navigator.onLine){setError("You are offline. Your sale is saved as a draft on this device. Reconnect to complete checkout.");setBusy(false);return}
   if(!cart.length){setError("Add at least one product.");setBusy(false);return}
-  if(Number(discount)<0||Number(discount)>subtotal){setError("Discount must be between zero and subtotal.");setBusy(false);return}
+  if(Number(discount)<0||discountBase>subtotal){setError("Discount must be between zero and subtotal.");setBusy(false);return}
   if(payment==="credit"&&(!customerId||amountPaid<0||amountPaid>total)){setError("Choose a customer and enter a valid amount paid.");setBusy(false);return}
   const {data,error:saveError}=await supabase.rpc("complete_sale",{p_business_id:businessId,p_items:cart.map(x=>({product_id:x.product.id,quantity:x.quantity})),p_payment_method:payment,p_amount_paid:payment==="credit"?amountPaid:null,p_discount:discountBase,p_customer_id:customerId||null,p_notes:notes});
   if(saveError){setError(saveError.message)}else{
@@ -82,7 +83,7 @@ export default function SalesClient({businessId,businessName,currencyCode,exchan
     <label>Payment method<select value={payment} onChange={e=>setPayment(e.target.value)}><option value="cash">Cash</option><option value="transfer">Bank transfer</option><option value="card">Card</option><option value="other">Other</option><option value="credit">Credit / part payment</option></select></label>
     {payment==="credit"&&<label>Amount paid now<input type="number" min="0" max={total} step="0.01" value={paid} onChange={e=>setPaid(e.target.value)} placeholder="0.00"/></label>}
     <label>Sale note (optional)<input value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Optional note"/></label>
-    <div className="sale-totals"><div><span>Subtotal</span><b>{money(subtotal,currencyCode)}</b></div><div><span>Discount</span><b>−{money(discount,currencyCode)}</b></div><div className="grand-total"><span>Total due</span><strong>{money(total,currencyCode)}</strong></div>{payment==="credit"&&<div><span>Outstanding</span><b>{money(balance,currencyCode)}</b></div>}</div>
+    <div className="sale-totals"><div><span>Subtotal</span><b>{money(subtotal*exchangeRate,currencyCode)}</b></div><div><span>Discount</span><b>−{money(Number(discount),currencyCode)}</b></div><div className="grand-total"><span>Total due</span><strong>{money(total*exchangeRate,currencyCode)}</strong></div>{payment==="credit"&&<div><span>Outstanding</span><b>{money(balance*exchangeRate,currencyCode)}</b></div>}</div>
     <button className="primary-button checkout-button" disabled={busy||!isOnline||!canSell||cart.length===0}>{busy?"Processing sale...":"Complete sale"}</button>
     <small className="checkout-hint">{isOnline?"Inventory is deducted only after the sale is successfully saved.":"Reconnect to complete this saved draft; no stock is deducted while offline."}</small>
    </form>

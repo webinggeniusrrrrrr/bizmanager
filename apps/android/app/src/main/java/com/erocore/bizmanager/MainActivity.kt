@@ -7,6 +7,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,10 +20,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -51,7 +55,7 @@ private val pages = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { BizManagerApp(AuthRepository(applicationContext)) }
+        window.navigationBarColor = Green.toArgb()\n        window.isNavigationBarContrastEnforced = false\n        window.statusBarColor = Color.White.toArgb()\n        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR\n        setContent { BizManagerApp(AuthRepository(applicationContext)) }
     }
 }
 
@@ -622,4 +626,106 @@ private fun FeaturePlaceholder(title: String, modifier: Modifier = Modifier) {
             Empty("Screen implementation in progress", "This module will connect to the same business data and permissions as the website.", Icons.Default.Construction)
         }
     }
+}@Composable
+private fun AuthScreen(
+    onSubmit: suspend (String, String, Boolean) -> String,
+    onForgotPassword: suspend (String) -> String
+) {
+    var createAccount by remember { mutableStateOf(false) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+
+    Box(Modifier.fillMaxSize().background(
+        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFEAF5EF), Canvas, Color.White))
+    ), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)
+                .background(Color.White, RoundedCornerShape(24.dp))
+                .padding(horizontal = 22.dp, vertical = 26.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(48.dp).background(Green, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+                    Text("B", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text("BizManager", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("BY EROCORE TECHNOLOGIES", color = Muted, fontSize = 9.sp, letterSpacing = 1.1.sp)
+                }
+            }
+            Spacer(Modifier.height(9.dp))
+            Text("YOUR BUSINESS, IN CONTROL", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Text(if (createAccount) "Create your account" else "Welcome back", color = Ink, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+            Text(if (createAccount) "Set up your access and start managing your business." else "Sign in to continue to your business workspace.", color = Muted, fontSize = 12.sp)
+            OutlinedTextField(
+                value = email, onValueChange = { email = it; error = ""; message = "" },
+                label = { Text("Email address") }, placeholder = { Text("you@example.com") },
+                singleLine = true, modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                shape = RoundedCornerShape(12.dp)
+            )
+            OutlinedTextField(
+                value = password, onValueChange = { password = it; error = ""; message = "" },
+                label = { Text("Password") }, placeholder = { Text("At least 8 characters") },
+                singleLine = true, modifier = Modifier.fillMaxWidth(),
+                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { showPassword = !showPassword }) {
+                        Icon(if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                            if (showPassword) "Hide password" else "Show password", tint = Muted)
+                    }
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                shape = RoundedCornerShape(12.dp)
+            )
+            if (!createAccount) {
+                TextButton(
+                    onClick = {
+                        busy = true; error = ""; message = ""
+                        scope.launch {
+                            val result = onForgotPassword(email.trim())
+                            if (result.startsWith("ERROR:")) error = result.removePrefix("ERROR:").trim()
+                            else message = result
+                            busy = false
+                        }
+                    },
+                    enabled = !busy && email.contains("@"),
+                    modifier = Modifier.align(Alignment.End)
+                ) { Text("Forgot password?", color = Green, fontWeight = FontWeight.SemiBold) }
+            }
+            if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 11.sp)
+            if (message.isNotBlank()) Text(message, color = Green, fontSize = 11.sp)
+            Button(
+                onClick = {
+                    busy = true; error = ""; message = ""
+                    scope.launch {
+                        val result = onSubmit(email.trim(), password, createAccount)
+                        if (result.startsWith("ERROR:")) error = result.removePrefix("ERROR:").trim()
+                        else message = result
+                        busy = false
+                    }
+                },
+                enabled = !busy && email.contains("@") && password.length >= 8,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Green)
+            ) {
+                if (busy) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text(if (createAccount) "Create account" else "Sign in", fontWeight = FontWeight.Bold)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Text(if (createAccount) "Already have an account? " else "New to BizManager? ", color = Muted, fontSize = 11.sp)
+                Text(if (createAccount) "Sign in" else "Create an account", color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { createAccount = !createAccount; error = ""; message = "" })
+            }
+            Text("Your business data stays protected by your workspace access.", color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+        }
+    }
 }
+

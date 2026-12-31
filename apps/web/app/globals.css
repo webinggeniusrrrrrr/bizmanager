@@ -318,3 +318,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 
 /* Official BizManager brand mark: rounded logo treatment */
 .brand-logo,.auth-brand img,.feature-drawer-brand img{border-radius:14px;overflow:hidden;object-fit:cover;}
+
+/* Consistent official BizManager logo across every workspace section */
+.brand-logo,.products-brand .brand-logo{display:block;width:36px;height:36px;flex:0 0 36px;object-fit:contain;border-radius:10px;overflow:hidden;background:#fff}

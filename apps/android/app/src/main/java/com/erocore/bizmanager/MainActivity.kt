@@ -63,9 +63,17 @@ private fun BizManagerApp(repository: AuthRepository) {
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
-        signedIn = repository.restoreSession()
-        if (signedIn) workspace = repository.loadWorkspace()
-        loading = false
+        try {
+            val restored = repository.restoreSession()
+            if (restored) {
+                workspace = repository.loadWorkspace()
+                signedIn = true
+            }
+        } catch (_: Exception) {
+            signedIn = false
+        } finally {
+            loading = false
+        }
     }
 
     MaterialTheme(colorScheme = lightColorScheme(primary = Green, secondary = DeepGreen, background = Canvas, surface = Color.White, onSurface = Ink)) {
@@ -80,8 +88,9 @@ private fun BizManagerApp(repository: AuthRepository) {
                         if (result.needsConfirmation) {
                             result.message
                         } else {
+                            val loadedWorkspace = repository.loadWorkspace()
+                            workspace = loadedWorkspace
                             signedIn = true
-                            workspace = repository.loadWorkspace()
                             result.message
                         }
                     } catch (error: Exception) {

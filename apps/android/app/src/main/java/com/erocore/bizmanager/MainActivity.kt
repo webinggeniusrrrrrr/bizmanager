@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -56,6 +57,7 @@ class MainActivity : ComponentActivity() {
 private fun BizManagerApp() {
     var selected by remember { mutableStateOf("Overview") }
     val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
     MaterialTheme(colorScheme = lightColorScheme(primary = Green, secondary = DeepGreen, background = Canvas, surface = Color.White, onSurface = Ink)) {
         ModalNavigationDrawer(
             drawerState = drawer,
@@ -82,7 +84,7 @@ private fun BizManagerApp() {
                         NavigationDrawerItem(
                             label = { Column { Text(page.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold); Text(page.detail, fontSize = 9.sp, color = Muted) } },
                             selected = selected == page.name,
-                            onClick = { selected = page.name; androidx.compose.runtime.LaunchedEffectPlaceholder.noop() },
+                            onClick = { selected = page.name; scope.launch { drawer.close() } },
                             icon = { Icon(page.icon, null, tint = if (selected == page.name) Green else Muted) },
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
                             shape = RoundedCornerShape(9.dp),
@@ -99,7 +101,7 @@ private fun BizManagerApp() {
                 topBar = {
                     CenterAlignedTopAppBar(
                         title = { Text(if (selected == "Overview") "BizManager" else selected, color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
-                        navigationIcon = { IconButton(onClick = { androidx.compose.runtime.LaunchedEffectPlaceholder.noop() }) { Icon(Icons.Default.Menu, "Open menu", tint = Ink) } },
+                        navigationIcon = { IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Default.Menu, "Open menu", tint = Ink) } },
                         actions = { IconButton(onClick = { selected = "Business settings" }) { Icon(Icons.Default.AccountCircle, "Account", tint = Muted) } },
                         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = Color.White)
                     )

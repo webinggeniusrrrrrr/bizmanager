@@ -29,6 +29,7 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState("");
+  const [imageRemoved, setImageRemoved] = useState(false);
   const [scanningSku, setScanningSku] = useState(false);
   const [scanMessage, setScanMessage] = useState("");
   const skuVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -107,14 +108,14 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
   function startEdit(product: Product) {
     setEditingProduct(product);
     setForm({ name: product.name, sku: product.sku ?? "", unit: product.unit, purchase: String(Number(product.purchase_price) * exchangeRate), selling: String(Number(product.selling_price) * exchangeRate), stock: String(product.stock_quantity), threshold: String(product.low_stock_threshold) });
-    setImageFile(null); setImagePreview(product.image_url ?? ""); setShowForm(true); setError(""); setMessage("");
+    setImageFile(null); setImagePreview(product.image_url ?? ""); setImageRemoved(false); setShowForm(true); setError(""); setMessage("");
   }
 
   function chooseImage(file?: File) {
     if (!file) return;
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { setError("Choose a JPG, PNG or WEBP image."); return; }
     if (file.size > 5 * 1024 * 1024) { setError("Product image must be 5MB or smaller."); return; }
-    setImageFile(file); setImagePreview(URL.createObjectURL(file)); setError("");
+    setImageFile(file); setImagePreview(URL.createObjectURL(file)); setImageRemoved(false); setError("");
   }
 
   async function saveProductImage(productId: string) {
@@ -136,13 +137,13 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
       const { error: updateError } = await supabase.from("products").update({ name, sku: form.sku.trim() || null, unit: form.unit.trim() || "unit", purchase_price: numbers[0] / exchangeRate, selling_price: numbers[1] / exchangeRate, low_stock_threshold: numbers[3] }).eq("id", editingProduct.id).eq("business_id", businessId);
       if (updateError) { setError(updateError.message); setBusy(false); return; }
       try {
-        if (imageFile) {
-          const imageUrl = await saveProductImage(editingProduct.id);
+        if (imageFile || imageRemoved) {
+          const imageUrl = imageRemoved ? null : await saveProductImage(editingProduct.id);
           const { error: imageUpdateError } = await supabase.from("products").update({ image_url: imageUrl }).eq("id", editingProduct.id).eq("business_id", businessId);
           if (imageUpdateError) throw imageUpdateError;
         }
       } catch (err) { setError(err instanceof Error ? err.message : "Product saved, but image upload failed."); setBusy(false); return; }
-      setMessage("Product updated successfully."); setEditingProduct(null); setImageFile(null); setImagePreview(""); setShowForm(false); router.refresh(); setBusy(false); return;
+      setMessage("Product updated successfully."); setEditingProduct(null); setImageFile(null); setImagePreview(""); setImageRemoved(false); setShowForm(false); router.refresh(); setBusy(false); return;
     }
     const { data: newProductId, error: saveError } = await supabase.rpc("create_product_with_stock", {
       p_business_id: businessId, p_name: name, p_sku: form.sku, p_unit: form.unit,
@@ -160,7 +161,7 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
       } catch (err) { setError(err instanceof Error ? err.message : "Product added, but image upload failed."); setBusy(false); router.refresh(); return; }
       setMessage("Product added and opening stock recorded.");
       setForm({ name: "", sku: "", unit: "unit", purchase: "0", selling: "0", stock: "0", threshold: "5" });
-      setImageFile(null); setImagePreview(""); setEditingProduct(null); setShowForm(false); router.refresh();
+      setImageFile(null); setImagePreview(""); setImageRemoved(false); setEditingProduct(null); setShowForm(false); router.refresh();
     }
     setBusy(false);
   }
@@ -214,7 +215,7 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
         <form className="product-form" onSubmit={addProduct}>
           <label>Product name<input required maxLength={160} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Classic T-shirt" /></label>
           <label>Product image (optional)<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => chooseImage(e.target.files?.[0])} /></label>
-          {imagePreview && <div className="product-image-preview"><img src={imagePreview} alt="Product preview" /><button type="button" className="table-action" onClick={() => { setImageFile(null); setImagePreview(""); }}>Remove image</button></div>}
+          {imagePreview && <div className="product-image-preview"><img src={imagePreview} alt="Product preview" /><button type="button" className="table-action" onClick={() => { setImageFile(null); setImagePreview(""); setImageRemoved(true); }}>Remove image</button></div>}
           <label>SKU (optional)<div className="sku-entry-row"><input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} placeholder="Scan or enter barcode" /><button type="button" className="secondary-button" onClick={() => { setScanMessage(""); setScanningSku((value) => !value); }}>{scanningSku ? "Stop scan" : "Scan barcode"}</button></div></label>
           {scanningSku && <div className="barcode-scanner sku-barcode-scanner"><video ref={skuVideoRef} muted playsInline /><p>Point your camera at the product barcode. It will fill the SKU automatically.</p></div>}
           {scanMessage && <p className="inventory-message">{scanMessage}</p>}

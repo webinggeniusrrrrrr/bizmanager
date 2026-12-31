@@ -51,7 +51,7 @@ export default function SalesClient({businessId,businessName,currencyCode,busine
   setBusy(false);
  }
  return <main className="sales-page">
-  <header className="products-header"><Link href="/dashboard" className="products-brand"><span className="brand-mark">B</span><span>BizManager<small>{businessName}</small></span></Link><nav><Link href="/dashboard">Overview</Link><Link href="/products">Products</Link><span className="current">Sales</span></nav><Link className="secondary-button" href="/dashboard">Back to dashboard</Link></header>
+  <header className="products-header"><Link href="/dashboard" className="products-brand"><img className="brand-logo" src="/bizmanager-logo.png" alt="BizManager logo" width="36" height="36" /><span>BizManager<small>{businessName}</small></span></Link><nav><Link href="/dashboard">Overview</Link><Link href="/products">Products</Link><span className="current">Sales</span></nav><Link className="secondary-button" href="/dashboard">Back to dashboard</Link></header>
   <section className="sales-content"><div className="products-title-row"><div><p className="eyebrow">REVENUE MANAGEMENT</p><h1>Sales &amp; checkout</h1><p className="muted">Create a sale and automatically update inventory.</p></div><span className="sale-count">{sales.length} recent sales</span></div>
   {error&&<p className="inventory-message error">{error}</p>}
   {receipt&&<section className="receipt-panel">

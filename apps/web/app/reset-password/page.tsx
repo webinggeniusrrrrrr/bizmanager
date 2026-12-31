@@ -16,7 +16,7 @@ export default function ResetPasswordPage(){
   finally{setBusy(false);}
  }
  return <main className="auth-shell"><section className="auth-card">
-  <Link href="/login" className="auth-brand"><span className="brand-mark">B</span><span>BizManager<small>BY EROCORE TECHNOLOGIES</small></span></Link>
+  <Link href="/login" className="auth-brand"><img className="brand-logo" src="/bizmanager-logo.png" alt="BizManager logo" width="40" height="40" /><span>BizManager<small>BY EROCORE TECHNOLOGIES</small></span></Link>
   <p className="eyebrow">SECURE ACCOUNT ACCESS</p><h1>Set a new password</h1>
   <p className="muted">Choose a new password for your BizManager account.</p>
   <form className="auth-form" onSubmit={submit}>

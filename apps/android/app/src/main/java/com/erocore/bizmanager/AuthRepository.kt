@@ -168,7 +168,7 @@ class AuthRepository(context: Context) {
         val array = JSONArray(text)
         (0 until array.length()).mapNotNull { i ->
             val p = array.optJSONObject(i) ?: return@mapNotNull null
-            InventoryProduct(p.optString("id"),p.optString("name"),p.optString("sku"),p.optString("unit","unit"),
+            InventoryProduct(p.optString("id"),p.optString("name"),p.optString("sku").takeUnless { it=="null" } ?: "",p.optString("unit").takeUnless { it.isBlank() || it=="null" } ?: "unit",
                 p.optDouble("purchase_price"),p.optDouble("selling_price"),p.optDouble("stock_quantity"),
                 p.optDouble("low_stock_threshold"),p.optBoolean("is_active",true))
         }

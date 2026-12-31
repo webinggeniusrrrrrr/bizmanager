@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getNgnExchangeRate } from "@/lib/currency";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -20,6 +21,7 @@ export default async function DashboardPage() {
     .from("businesses").select("name, category, currency_code").eq("id", businessId).single();
   if (businessError || !business) throw new Error("Your business workspace could not be loaded.");
 
+  const exchangeRate = await getNgnExchangeRate(business.currency_code || "NGN");
   const now = new Date();
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos", year: "numeric", month: "2-digit" }).formatToParts(now);
   const year = parts.find((p) => p.type === "year")?.value || String(now.getFullYear());
@@ -62,7 +64,7 @@ export default async function DashboardPage() {
   const lowStock = products.filter((product) => Number(product.stock_quantity) <= Number(product.low_stock_threshold));
   const money = (amount: number) => new Intl.NumberFormat("en-NG", {
     style: "currency", currency: business.currency_code || "NGN", maximumFractionDigits: 2
-  }).format(amount);
+  }).format(amount * exchangeRate);
   const shortDate = (value: string) => new Date(value).toLocaleDateString("en-NG", {
     day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos"
   });
@@ -121,7 +123,7 @@ export default async function DashboardPage() {
           <Link href="/reports"><span>▥</span><b>View reports</b><small>Review performance</small></Link>
         </div>
       </section>
-      <p className="dashboard-footnote">Business type: {business.category} · Currency: {business.currency_code} · Your role: {role}</p>
+      <p className="dashboard-footnote">Business type: {business.category} · Currency: {business.currency_code} · Base currency: NGN · Your role: {role}</p>
     </section>
   </main>;
 }

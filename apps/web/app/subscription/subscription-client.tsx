@@ -63,11 +63,14 @@ export default function SubscriptionClient({
     }
   }
 
-  const dateTime = (value: string | null) => value
-    ? new Date(value).toLocaleDateString("en-GB", {
-        timeZone: "Africa/Lagos", day: "numeric", month: "2-digit", year: "numeric"
-      }).replace(/\\//g, "|")
-    : "Not available";
+  const dateTime = (value: string | null) => {
+    if (!value) return "Not available";
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Lagos", day: "numeric", month: "2-digit", year: "numeric"
+    }).formatToParts(new Date(value));
+    const part = (type: string) => parts.find((item) => item.type === type)?.value || "";
+    return part("day") + "|" + part("month") + "|" + part("year");
+  };
 
   const isTrial = status === "trialing" && !!trialEndsAt && new Date(trialEndsAt).getTime() > Date.now();
   const isActive = status === "active" && !!periodEnd && new Date(periodEnd).getTime() > Date.now();

@@ -15,7 +15,7 @@ export default async function ProductAnalysisPage(){
  const now=new Date();
  const monthStart=new Date(now.getFullYear(),now.getMonth()-11,1).toISOString();
  const [{data:products,error:productsError},{data:sales,error:salesError},{data:items,error:itemsError}]=await Promise.all([
-  supabase.from("products").select("id,name,sku,unit,stock_quantity,selling_price").eq("business_id",member.business_id).order("name"),
+  supabase.from("products").select("id,name,sku,selling_price").eq("business_id",member.business_id).order("name"),
   supabase.from("sales").select("id,sold_at,status").eq("business_id",member.business_id).gte("sold_at",monthStart),
   supabase.from("sale_items").select("product_id,sale_id,quantity,unit_price,line_total,unit_cost").eq("business_id",member.business_id)
  ]);

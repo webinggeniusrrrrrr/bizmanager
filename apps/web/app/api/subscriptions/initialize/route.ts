@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { createSubscriptionAdmin, isPaidPlan, PLAN_PRICES } from "@/lib/subscription-admin";
+import { createSubscriptionAdmin, PLAN_PRICES } from "@/lib/subscription-admin";
 
 export const runtime = "nodejs";
 
@@ -11,10 +11,6 @@ export async function POST(request: Request) {
     const userId = claims?.claims?.sub;
     if (authError || !userId) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
 
-    const body = await request.json();
-    if (!isPaidPlan(body.plan)) return NextResponse.json({ error: "Choose a valid paid plan." }, { status: 400 });
-    const plan = body.plan as keyof typeof PLAN_PRICES;
-
     const { data: member } = await supabase.from("business_members")
       .select("business_id,role").eq("user_id", userId).limit(1).single();
     if (!member || member.role !== "owner") return NextResponse.json({ error: "Only the business owner can manage its subscription." }, { status: 403 });
@@ -24,7 +20,7 @@ export async function POST(request: Request) {
 
     const admin = createSubscriptionAdmin();
     const { data: subscription, error: subError } = await admin.from("business_subscriptions")
-      .select("id,plan_code,status,current_period_end").eq("business_id", member.business_id).single();
+      .select("id,business_id,status,current_period_end").eq("business_id", member.business_id).single();
     if (subError || !subscription) return NextResponse.json({ error: "Subscription record could not be found." }, { status: 500 });
 
     const { data: profile } = await admin.auth.admin.getUserById(userId);
@@ -32,7 +28,7 @@ export async function POST(request: Request) {
     if (!email) return NextResponse.json({ error: "Your account needs a valid email address for payment." }, { status: 400 });
 
     const reference = "BM-" + crypto.randomUUID().replaceAll("-", "");
-    const amount = PLAN_PRICES[plan];
+    const amount = PLAN_PRICES.business_plus;
     const origin = new URL(request.url).origin;
 
     const { error: paymentError } = await admin.from("subscription_payments").insert({
@@ -54,7 +50,7 @@ export async function POST(request: Request) {
         currency: "NGN",
         reference,
         callback_url: origin + "/subscription?reference=" + encodeURIComponent(reference),
-        metadata: { business_id: member.business_id, subscription_id: subscription.id, plan_code: plan }
+        metadata: { business_id: member.business_id, subscription_id: subscription.id, plan_code: "business_plus" }
       }),
       cache: "no-store"
     });

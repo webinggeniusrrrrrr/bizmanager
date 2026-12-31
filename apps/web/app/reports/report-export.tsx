@@ -1,7 +1,5 @@
 "use client";
-type Props={currencyCode:string;sales:{receipt:string;date:string;total:number;discount:number;status:string}[];expenses:{date:string;category:string;amount:number}[];metrics:{label:string;value:number}[]};
-function csv(rows:(string|number)[][]){return rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n")}
-function download(name:string,content:string){const blob=new Blob(["\uFEFF"+content],{type:"text/csv;charset=utf-8;"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
-export default function ReportExport({currencyCode,sales,expenses,metrics}:Props){
- return <div className="report-export-actions no-print"><button className="secondary-button" type="button" onClick={()=>download("bizmanager-summary.csv",csv([["Metric","Amount ("+currencyCode+")"],...metrics.map(m=>[m.label,m.value])]))}>Export summary</button><button className="secondary-button" type="button" onClick={()=>download("bizmanager-sales.csv",csv([["Date","Total","Discount","Status"],...sales.map(s=>[s.date,s.total,s.discount,s.status])]))}>Export sales</button><button className="secondary-button" type="button" onClick={()=>download("bizmanager-expenses.csv",csv([["Date","Category","Amount"],...expenses.map(e=>[e.date,e.category,e.amount])]))}>Export expenses</button><button className="primary-button" type="button" onClick={()=>window.print()}>Print / Save PDF</button></div>
+type Props={};
+export default function ReportExport(){
+ return <div className="report-export-actions no-print"><button className="primary-button" type="button" onClick={()=>window.print()}>Export PDF</button></div>;
 }

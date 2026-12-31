@@ -6,6 +6,11 @@ export const metadata: Metadata = {
   title: "BizManager | Business management made simple",
   description: "Manage sales, inventory, expenses and customers with BizManager.",
   applicationName: "BizManager",
+  icons: {
+    icon: [{ url: "/favicon.png", type: "image/png", sizes: "192x192" }],
+    apple: [{ url: "/apple-icon.png", type: "image/png", sizes: "192x192" }],
+    shortcut: ["/favicon.png"],
+  },
 };
 
 export const viewport: Viewport = {

@@ -46,7 +46,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Payment details do not match the selected subscription." }, { status: 400 });
     }
 
-    const { data: applied, error: applyError } = await admin.rpc("apply_verified_subscription_payment", {
+    const { error: applyError } = await admin.rpc("apply_verified_subscription_payment", {
       p_payment_id: payment.id,
       p_plan_code: planCode,
       p_paid_at: transaction.paid_at || new Date().toISOString()

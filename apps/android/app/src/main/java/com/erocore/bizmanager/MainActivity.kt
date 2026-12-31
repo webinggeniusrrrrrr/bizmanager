@@ -29,6 +29,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 private val Green = Color(0xFF087A50)
 private val DeepGreen = Color(0xFF075C3E)
@@ -530,6 +532,31 @@ private fun SalesCheckoutScreen(workspace: BusinessWorkspace, repository: AuthRe
         item {
             Panel("Choose products", "Tap a product to add it to the current sale") {
                 OutlinedTextField(search, { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search by product name or SKU") }, leadingIcon = { Icon(Icons.Default.Search, null) })
+                OutlinedButton(
+                    onClick = {
+                        error = ""
+                        GmsBarcodeScanning.getClient(context).startScan()
+                            .addOnSuccessListener { barcode ->
+                                val code = barcode.rawValue.orEmpty()
+                                search = code
+                                val match = products.firstOrNull { it.sku.equals(code, ignoreCase = true) }
+                                if (match == null) error = "No product matches barcode $code. Save this code as the product SKU first."
+                                else {
+                                    val old = cart.firstOrNull { it.product.id == match.id }
+                                    cart = if (old == null) cart + CartEntry(match, 1.0)
+                                        else if (old.quantity + 1 <= match.stock) cart.map { if (it.product.id == match.id) it.copy(quantity = it.quantity + 1) else it }
+                                        else cart
+                                }
+                            }
+                            .addOnFailureListener { error = it.message ?: "Unable to scan this barcode." }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Default.QrCodeScanner, null, tint = Green)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Scan barcode / QR code", color = Green, fontWeight = FontWeight.Bold)
+                }
                 if (loading) Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Green) }
                 else if (filtered.isEmpty()) Empty("No available products", "Add products or restock inventory before checkout.", Icons.Default.Inventory2)
                 else filtered.forEach { p ->

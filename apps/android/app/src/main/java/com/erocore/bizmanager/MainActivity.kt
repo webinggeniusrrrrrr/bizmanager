@@ -337,6 +337,7 @@ private fun Empty(title: String, subtitle: String, icon: ImageVector) {
 }
 
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InventoryScreen(workspace: BusinessWorkspace, repository: AuthRepository, modifier: Modifier = Modifier) {
     val canManage = workspace.role == "owner" || workspace.role == "manager"

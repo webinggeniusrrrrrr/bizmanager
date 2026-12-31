@@ -9,7 +9,7 @@ type Product = { id:string; name:string; sku:string|null; unit:string; selling_p
 type Customer = { id:string; name:string; phone:string|null };
 type Sale = { id:string; receipt_number:string; status:string; payment_method:string; subtotal:number|string; discount:number|string; total:number|string; amount_paid:number|string; sold_at:string; customers:{name:string}|{name:string}[]|null; sale_items:{item_name:string;quantity:number|string;line_total:number|string}[] };
 type CartLine = { product:Product; quantity:number };
-type BusinessProfile = { phone:string|null; email:string|null; address:string|null; logoUrl:string|null; receiptFooter:string|null; showPhone:boolean; showEmail:boolean; showAddress:boolean };
+type BusinessProfile = { phone:string|null; address:string|null; logoUrl:string|null; receiptFooter:string|null; showPhone:boolean; showAddress:boolean };
 type Receipt = { receipt_number:string; subtotal:number; discount:number; total:number; amount_paid:number; balance:number; items:{name:string;quantity:number;unitPrice:number;lineTotal:number}[]; customerName:string; soldAt:string; paymentMethod:string };
 type Props = { businessId:string; businessName:string; currencyCode:string; businessProfile:BusinessProfile; role:string; initialProducts:Product[]; customers:Customer[]; initialSales:Sale[] };
 const money=(n:number|string,currency:string)=>new Intl.NumberFormat("en-NG",{style:"currency",currency,maximumFractionDigits:2}).format(Number(n||0));

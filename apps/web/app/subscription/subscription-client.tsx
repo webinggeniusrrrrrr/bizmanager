@@ -4,12 +4,16 @@ import { useEffect, useState } from "react";
 
 type Props = {
   status: string;
+  trialStartedAt: string | null;
   trialEndsAt: string | null;
+  periodStart: string | null;
   periodEnd: string | null;
   isOwner: boolean;
 };
 
-export default function SubscriptionClient({ status, trialEndsAt, periodEnd, isOwner }: Props) {
+export default function SubscriptionClient({
+  status, trialStartedAt, trialEndsAt, periodStart, periodEnd, isOwner
+}: Props) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -59,9 +63,13 @@ export default function SubscriptionClient({ status, trialEndsAt, periodEnd, isO
     }
   }
 
-  const date = (value: string | null) => value
-    ? new Date(value).toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" })
-    : "—";
+  const dateTime = (value: string | null) => value
+    ? new Date(value).toLocaleString("en-NG", {
+        timeZone: "Africa/Lagos", weekday: "long", day: "numeric",
+        month: "long", year: "numeric", hour: "numeric", minute: "2-digit"
+      })
+    : "Not available";
+
   const isTrial = status === "trialing" && !!trialEndsAt && new Date(trialEndsAt).getTime() > Date.now();
   const isActive = status === "active" && !!periodEnd && new Date(periodEnd).getTime() > Date.now();
 
@@ -71,13 +79,29 @@ export default function SubscriptionClient({ status, trialEndsAt, periodEnd, isO
         <p className="eyebrow">SUBSCRIPTION STATUS</p>
         <h2>{isTrial ? "Free 7-day trial" : isActive ? "Subscription active" : "Subscription required"}</h2>
         <p className="muted">
-          {isTrial ? "Your trial ends " + date(trialEndsAt) : isActive ? "Your subscription is active until " + date(periodEnd) : "Your access is paused until the business subscription is renewed."}
+          {isTrial ? "Your free trial expires on " + dateTime(trialEndsAt) :
+            isActive ? "Your paid subscription expires on " + dateTime(periodEnd) :
+            "Your access is paused until the business subscription is renewed."}
         </p>
       </div>
       <span className="subscription-current-pill">{isTrial ? "FREE TRIAL" : isActive ? "ACTIVE" : "INACTIVE"}</span>
     </div>
+
+    <section className="subscription-plan-card" aria-label="Subscription dates">
+      <p className="eyebrow">YOUR SUBSCRIPTION DATES</p>
+      <div className="subscription-date-list">
+        {trialStartedAt && <div><span>Free trial started</span><strong>{dateTime(trialStartedAt)}</strong></div>}
+        {trialEndsAt && <div><span>Free trial expires</span><strong>{dateTime(trialEndsAt)}</strong></div>}
+        {periodStart && <div><span>Paid subscription started</span><strong>{dateTime(periodStart)}</strong></div>}
+        {periodEnd && <div><span>Paid subscription expires</span><strong>{dateTime(periodEnd)}</strong></div>}
+        {!trialStartedAt && !trialEndsAt && !periodStart && !periodEnd &&
+          <p className="muted">Subscription dates will appear here when your business trial or paid subscription begins.</p>}
+      </div>
+    </section>
+
     {notice && <p className="form-success" role="status">{notice}</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
+
     <div className="subscription-plan-grid">
       <article className="subscription-plan-card subscription-plan-featured">
         <p className="eyebrow">BIZMANAGER FULL ACCESS</p>
@@ -96,6 +120,6 @@ export default function SubscriptionClient({ status, trialEndsAt, periodEnd, isO
       </article>
     </div>
     {!isOwner && <p className="inventory-message">Only the business owner can purchase or renew the subscription. Ask the owner to complete payment.</p>}
-    <p className="subscription-note">New business workspaces receive a 7-day free trial. After the trial, a successful ₦15,000 payment activates the workspace for 30 days. Renewals are currently one-time payments, not automatic recurring charges.</p>
+    <p className="subscription-note">New business workspaces receive a 7-day free trial. After the trial, a successful ₦15,000 payment activates the workspace for 30 days. Renewals are one-time payments, not automatic recurring charges.</p>
   </div>;
 }

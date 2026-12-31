@@ -59,9 +59,11 @@ export default function SalesClient({businessId,businessName,currencyCode,busine
    <div id="printable-receipt" className="printable-receipt">
     <div className="receipt-business">
      {businessProfile.logoUrl&&<img src={businessProfile.logoUrl} alt="" className="receipt-logo"/>}
-     <h2>{businessName}</h2>
-     {businessProfile.showAddress&&businessProfile.address&&<p><strong>Address:</strong> {businessProfile.address}</p>}
-     {businessProfile.showPhone&&businessProfile.phone&&<p><strong>Phone:</strong> {businessProfile.phone}</p>}
+     <div className="receipt-business-details">
+      <h2>{businessName}</h2>
+      {businessProfile.showAddress&&businessProfile.address&&<p><strong>Address:</strong> {businessProfile.address}</p>}
+      {businessProfile.showPhone&&businessProfile.phone&&<p><strong>Phone:</strong> {businessProfile.phone}</p>}
+     </div>
     </div>
     <div className="receipt-meta"><b>SALES RECEIPT</b><span>{receipt.receipt_number}</span><span>{new Date(receipt.soldAt).toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short"})}</span><span>Payment: {receipt.paymentMethod}</span></div>
     <table className="receipt-items"><thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead><tbody>{receipt.items.map((item,index)=><tr key={index}><td>{item.name}</td><td>{item.quantity}</td><td>{money(item.unitPrice,currencyCode)}</td><td>{money(item.lineTotal,currencyCode)}</td></tr>)}</tbody></table>

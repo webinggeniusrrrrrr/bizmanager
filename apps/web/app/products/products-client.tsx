@@ -173,8 +173,8 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
           {scanningSku && <div className="barcode-scanner sku-barcode-scanner"><video ref={skuVideoRef} muted playsInline /><p>Point your camera at the product barcode. It will fill the SKU automatically.</p></div>}
           {scanMessage && <p className="inventory-message">{scanMessage}</p>}
           <label>Unit<input value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder="unit, pack, bottle..." /></label>
-          <label>Cost price<input type="number" min="0" step="0.01" value={form.purchase} onChange={(e) => setForm({ ...form, purchase: e.target.value })} /></label>
-          <label>Selling price<input type="number" min="0" step="0.01" value={form.selling} onChange={(e) => setForm({ ...form, selling: e.target.value })} /></label>
+          <label>Cost price ({currencyCode})<input type="number" min="0" step="0.01" value={form.purchase} onChange={(e) => setForm({ ...form, purchase: e.target.value })} /></label>
+          <label>Selling price ({currencyCode})<input type="number" min="0" step="0.01" value={form.selling} onChange={(e) => setForm({ ...form, selling: e.target.value })} /></label>
           <label>Opening stock<input type="number" min="0" step="0.01" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} /></label>
           <label>Low-stock alert at<input type="number" min="0" step="0.01" value={form.threshold} onChange={(e) => setForm({ ...form, threshold: e.target.value })} /></label>
           <div className="form-actions"><button className="primary-button" disabled={busy}>{busy ? "Saving..." : "Save product"}</button></div>

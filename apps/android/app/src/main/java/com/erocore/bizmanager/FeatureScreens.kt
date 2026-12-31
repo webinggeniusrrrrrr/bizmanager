@@ -28,15 +28,15 @@ import org.json.JSONObject
 private fun cash(w:BusinessWorkspace,v:Double)=java.text.NumberFormat.getCurrencyInstance(java.util.Locale("en","NG")).apply{currency=java.util.Currency.getInstance(w.currencyCode);maximumFractionDigits=2}.format(v)
 private fun shortDate(s:String)=s.take(10).ifBlank{"—"}
 @Composable private fun FeatureHeading(t:String,s:String){
- Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=BorderStroke(1.dp,Line)){
-  Column(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=19.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-   Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(7.dp).background(Green,CircleShape));Spacer(Modifier.width(7.dp));Text("WORKSPACE",color=Green,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.25.sp)}
-   Text(t,color=Ink,fontSize=25.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=(-.45).sp)
-   Text(s,color=Muted,fontSize=12.sp,lineHeight=17.sp)
+ Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(25.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=BorderStroke(1.dp,Color(0xFFE2EEE6)),elevation=CardDefaults.cardElevation(defaultElevation=1.dp)){
+  Column(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFEAF7EF),Color.White,Color.White))).padding(horizontal=20.dp,vertical=21.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+   Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(8.dp).background(Green,CircleShape));Spacer(Modifier.width(8.dp));Text("YOUR WORKSPACE",color=Green,fontSize=10.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=1.4.sp)}
+   Text(t,color=Ink,fontSize=26.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=(-.55).sp)
+   Text(s,color=Muted,fontSize=12.sp,lineHeight=18.sp)
   }
  }
 }
-@Composable private fun StatCard(t:String,v:String,m:Modifier=Modifier){Card(m,colors=CardDefaults.cardColors(containerColor=Color.White),border=BorderStroke(1.dp,Line),shape=RoundedCornerShape(17.dp)){Column(Modifier.padding(horizontal=15.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(t,color=Muted,fontSize=11.sp,fontWeight=FontWeight.Medium);Text(v,color=Ink,fontSize=20.sp,fontWeight=FontWeight.ExtraBold)}}}
+@Composable private fun StatCard(t:String,v:String,m:Modifier=Modifier){Card(m,colors=CardDefaults.cardColors(containerColor=Mint),border=BorderStroke(1.dp,Color(0xFFDCEDE2)),shape=RoundedCornerShape(20.dp),elevation=CardDefaults.cardElevation(defaultElevation=1.dp)){Column(Modifier.padding(horizontal=16.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){Text(t,color=Muted,fontSize=11.sp,fontWeight=FontWeight.SemiBold);Text(v,color=DeepGreen,fontSize=21.sp,fontWeight=FontWeight.ExtraBold)}}}
 @Composable private fun Err(s:String){Text(s,Modifier.fillMaxWidth().background(Color(0xFFFFEEEE),RoundedCornerShape(8.dp)).padding(10.dp),color=Color(0xFFB42318),fontSize=10.sp)}
 @Composable private fun Busy(){Box(Modifier.fillMaxWidth().padding(18.dp),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Green)}}
 
@@ -239,7 +239,7 @@ fun ActivityScreen(w:BusinessWorkspace,r:AuthRepository,m:Modifier=Modifier){
 fun BusinessSettingsScreen(w:BusinessWorkspace,r:AuthRepository,m:Modifier=Modifier){
  var phone by remember{mutableStateOf("")};var email by remember{mutableStateOf("")};var address by remember{mutableStateOf("")};var footer by remember{mutableStateOf("")};var sp by remember{mutableStateOf(true)};var sa by remember{mutableStateOf(true)};var se by remember{mutableStateOf(true)}
  var loading by remember{mutableStateOf(true)};var busy by remember{mutableStateOf(false)};var error by remember{mutableStateOf("")};var message by remember{mutableStateOf("")};val scope=rememberCoroutineScope()
- LaunchedEffect(w.id){scope.launch{try{val x=r.loadBusinessSettings(w);phone=x.optString("phone");email=x.optString("email");address=x.optString("address");footer=x.optString("receipt_footer");sp=x.optBoolean("receipt_show_phone",true);sa=x.optBoolean("receipt_show_address",true);se=x.optBoolean("receipt_show_email",true)}catch(e:Exception){error=e.message?:"Unable to load settings"}finally{loading=false}}}
+ LaunchedEffect(w.id){scope.launch{try{val x=r.loadBusinessSettings(w);phone=if(x.isNull("phone")) "" else x.optString("phone");email=if(x.isNull("email")) "" else x.optString("email");address=if(x.isNull("address")) "" else x.optString("address");footer=if(x.isNull("receipt_footer")) "" else x.optString("receipt_footer");sp=x.optBoolean("receipt_show_phone",true);sa=x.optBoolean("receipt_show_address",true);se=x.optBoolean("receipt_show_email",true)}catch(e:Exception){error=e.message?:"Unable to load settings"}finally{loading=false}}}
  LazyColumn(m.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
  item{FeatureHeading("Business settings","Update business contact details and receipt preferences.")}
  item{Panel("Business profile",w.name+" · "+w.category){if(loading)Busy();OutlinedTextField(phone,{phone=it},label={Text("Phone")},modifier=Modifier.fillMaxWidth());OutlinedTextField(email,{email=it},label={Text("Email")},modifier=Modifier.fillMaxWidth());OutlinedTextField(address,{address=it},label={Text("Address")},modifier=Modifier.fillMaxWidth());OutlinedTextField(footer,{footer=it},label={Text("Receipt footer")},modifier=Modifier.fillMaxWidth(),minLines=2)}}

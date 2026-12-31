@@ -25,7 +25,7 @@ export default function LoginPage() {
     finally { setBusy(false); }
   }
   return <main className="auth-shell"><section className="auth-card">
-    <Link href="/" className="auth-brand"><span className="brand-mark">B</span><span>BizManager<small>BY EROCORE TECHNOLOGIES</small></span></Link>
+    <Link href="/" className="auth-brand"><img src="/bizmanager-logo.png" alt="" width="48" height="48" style={{ objectFit: "contain", flexShrink: 0 }} /><span>BizManager<small>BY EROCORE TECHNOLOGIES</small></span></Link>
     <p className="eyebrow">YOUR BUSINESS, IN CONTROL</p><h1>{mode==="signin"?"Welcome back":"Create your account"}</h1>
     <p className="muted">{mode==="signin"?"Sign in to continue to your business workspace.":"Start managing your business with BizManager."}</p>
     <form className="auth-form" onSubmit={submit}>

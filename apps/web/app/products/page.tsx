@@ -21,7 +21,7 @@ export default async function ProductsPage() {
 
   const { data: products, error: productsError } = await supabase
     .from("products")
-    .select("id, name, sku, unit, purchase_price, selling_price, stock_quantity, low_stock_threshold, is_active, created_at, image_url")
+    .select("id, name, sku, purchase_price, selling_price, is_active, created_at, image_url")
     .eq("business_id", membership.business_id)
     .order("name");
   if (productsError) throw new Error("Products could not be loaded.");

@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -103,14 +104,14 @@ fun ReportsScreen(w:BusinessWorkspace,r:AuthRepository,m:Modifier=Modifier){
 
 @Composable
 fun StaffScreen(w:BusinessWorkspace,r:AuthRepository,m:Modifier=Modifier){
- var members by remember{mutableStateOf(emptyList<MemberRecord>())};var error by remember{mutableStateOf("")};var loading by remember{mutableStateOf(true)};val scope=rememberCoroutineScope()
+ var members by remember{mutableStateOf(emptyList<MemberRecord>())};var error by remember{mutableStateOf("")};var loading by remember{mutableStateOf(true)};val scope=rememberCoroutineScope();val context=LocalContext.current
  LaunchedEffect(w.id){scope.launch{try{members=r.loadMembers(w)}catch(e:Exception){error=e.message?:"Could not load staff"}finally{loading=false}}}
  LazyColumn(m.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
  item{FeatureHeading("Staff management","Review people who have access to this workspace.")}
  item{StatCard("Team members",members.size.toString())}
  if(error.isNotBlank())item{Err(error)};if(loading)item{Busy()}
  item{Panel("Workspace members","Member identifiers are partially hidden"){members.forEach{x->Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("Member "+x.userId.take(8)+"…",color=Ink,fontWeight=FontWeight.Bold);Text("Joined "+shortDate(x.createdAt),color=Muted,fontSize=9.sp)};AssistChip(onClick={},label={Text(x.role)})};HorizontalDivider(color=Line)}}}
- item{Panel("Staff invitations","Invitation links are managed through the secure website invite flow."){Text("To create or copy an invitation, open the BizManager website. Team members appear here after accepting their invite.",color=Muted,fontSize=11.sp);Button(onClick={android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://bizmanager-two.vercel.app/login")).also{}},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Green)){Text("Open BizManager website")}}}
+ item{Panel("Staff invitations","Invitation links are managed through the secure website invite flow."){Text("To create or copy an invitation, open the BizManager website. Team members appear here after accepting their invite.",color=Muted,fontSize=11.sp);Button(onClick={context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://bizmanager-two.vercel.app/login")))},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Green)){Text("Open BizManager website")}}}
  }
 }
 

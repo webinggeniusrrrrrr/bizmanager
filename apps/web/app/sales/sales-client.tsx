@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -19,7 +19,11 @@ export default function SalesClient({businessId,businessName,currencyCode,busine
  const router=useRouter(); const supabase=useMemo(()=>createClient(),[]);
  const [products,setProducts]=useState(initialProducts); const [sales,setSales]=useState(initialSales);
  useEffect(()=>{setProducts(initialProducts);setSales(initialSales)},[initialProducts,initialSales]);
+ useEffect(()=>{setIsOnline(navigator.onLine);const on=()=>setIsOnline(true);const off=()=>setIsOnline(false);window.addEventListener("online",on);window.addEventListener("offline",off);try{const saved=localStorage.getItem("bizmanager-sale-draft-"+businessId);if(saved){const parsed=JSON.parse(saved) as CartLine[];if(Array.isArray(parsed))setCart(parsed)}}catch{}return()=>{window.removeEventListener("online",on);window.removeEventListener("offline",off)}},[businessId]);
+ useEffect(()=>{try{if(cart.length)localStorage.setItem("bizmanager-sale-draft-"+businessId,JSON.stringify(cart));else localStorage.removeItem("bizmanager-sale-draft-"+businessId)}catch{}},[cart,businessId]);
+ useEffect(()=>{if(!scanning)return;let stream:MediaStream|null=null;let timer:number|undefined;let stopped=false;const start=async()=>{try{const w=window as unknown as {BarcodeDetector?:new(options?:{formats:string[]})=>{detect:(source:HTMLVideoElement)=>Promise<{rawValue:string}[]>}};if(!w.BarcodeDetector)throw new Error("Barcode scanning is not supported in this browser. Use the product search instead.");if(!navigator.mediaDevices?.getUserMedia)throw new Error("Camera access is unavailable on this device.");stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}}});if(stopped)return;const video=videoRef.current;if(!video)return;video.srcObject=stream;await video.play();const detector=new w.BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39","qr_code"]});timer=window.setInterval(async()=>{try{const found=await detector.detect(video);if(found.length){const code=found[0].rawValue;const product=products.find(p=>(p.sku||"").toLowerCase()===code.toLowerCase());if(product){add(product);setSearch(code);setScanning(false);setScanError("")}else{setSearch(code);setScanError("No product SKU matches "+code+". Add this barcode as the product SKU.")}}}catch{}},500)}catch(e){setScanError(e instanceof Error?e.message:"Unable to start the barcode scanner.");setScanning(false)}};void start();return()=>{stopped=true;if(timer)window.clearInterval(timer);stream?.getTracks().forEach(t=>t.stop())}},[scanning,products]);
  const [cart,setCart]=useState<CartLine[]>([]); const [search,setSearch]=useState("");
+ const [isOnline,setIsOnline]=useState(true); const [scanning,setScanning]=useState(false); const [scanError,setScanError]=useState(""); const videoRef=useRef<HTMLVideoElement|null>(null);
  const [customerId,setCustomerId]=useState(""); const [payment,setPayment]=useState("cash");
  const [paid,setPaid]=useState(""); const [discount,setDiscount]=useState("0"); const [notes,setNotes]=useState("");
  const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [receipt,setReceipt]=useState<Receipt|null>(null);
@@ -34,6 +38,7 @@ export default function SalesClient({businessId,businessName,currencyCode,busine
  function remove(id:string){setCart(old=>old.filter(x=>x.product.id!==id))}
  async function checkout(e:FormEvent<HTMLFormElement>){
   e.preventDefault();setBusy(true);setError("");setReceipt(null);
+  if(!navigator.onLine){setError("You are offline. Your sale is saved as a draft on this device. Reconnect to complete checkout.");setBusy(false);return}
   if(!cart.length){setError("Add at least one product.");setBusy(false);return}
   if(Number(discount)<0||Number(discount)>subtotal){setError("Discount must be between zero and subtotal.");setBusy(false);return}
   if(payment==="credit"&&(!customerId||amountPaid<0||amountPaid>total)){setError("Choose a customer and enter a valid amount paid.");setBusy(false);return}
@@ -41,7 +46,7 @@ export default function SalesClient({businessId,businessName,currencyCode,busine
   if(saveError){setError(saveError.message)}else{
    const saved=data as {receipt_number:string;subtotal:number;discount:number;total:number;amount_paid:number;balance:number};
    setReceipt({...saved,items:cart.map(line=>({name:line.product.name,quantity:line.quantity,unitPrice:Number(line.product.selling_price),lineTotal:Number(line.product.selling_price)*line.quantity})),customerName:customers.find(c=>c.id===customerId)?.name||"Walk-in customer",soldAt:new Date().toISOString(),paymentMethod:payment});
-   setCart([]);setDiscount("0");setPaid("");setNotes("");router.refresh();
+   setCart([]);setDiscount("0");setPaid("");setNotes("");localStorage.removeItem("bizmanager-sale-draft-"+businessId);router.refresh();
   }
   setBusy(false);
  }
@@ -65,7 +70,7 @@ export default function SalesClient({businessId,businessName,currencyCode,busine
     <p className="receipt-thanks">{businessProfile.receiptFooter||"Thank you for your business!"}</p>
    </div>
   </section>}
-  <div className="sales-layout"><section className="inventory-card sale-products"><div className="inventory-card-heading"><div><h2>Choose products</h2><p>Select items to add to this sale</p></div></div><input className="sale-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search products by name or SKU..."/><div className="sale-product-grid">{available.map(p=><button type="button" className="sale-product-option" key={p.id} onClick={()=>add(p)} disabled={!canSell}><span className="sale-product-symbol">＋</span><b>{p.name}</b><small>{p.sku||"No SKU"} · {Number(p.stock_quantity)} {p.unit} available</small><strong>{money(p.selling_price,currencyCode)}</strong></button>)}{available.length===0&&<p className="empty-products">No in-stock products match your search.</p>}</div></section>
+  {!isOnline&&<div className="inventory-message">You are offline. Your current cart is saved on this device as a draft. Reconnect to complete the sale.</div>}{isOnline&&cart.length>0&&<div className="inventory-message success">Saved sale draft restored or kept on this device. You can complete checkout while online.</div>}\n  <div className="sales-layout"><section className="inventory-card sale-products"><div className="inventory-card-heading"><div><h2>Choose products</h2><p>Select items to add to this sale</p></div></div><div className="sale-search-row"><input className="sale-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search products by name, SKU or barcode..."/><button type="button" className="secondary-button" onClick={()=>{setScanError("");setScanning(!scanning)}}>{scanning?"Stop scan":"Scan barcode"}</button></div>{scanning&&<div className="barcode-scanner"><video ref={videoRef} muted playsInline/><p>Point the camera at a product barcode.</p></div>}{scanError&&<p className="inventory-message">{scanError}</p>}<div className="sale-product-grid">{available.map(p=><button type="button" className="sale-product-option" key={p.id} onClick={()=>add(p)} disabled={!canSell}><span className="sale-product-symbol">＋</span><b>{p.name}</b><small>{p.sku||"No SKU"} · {Number(p.stock_quantity)} {p.unit} available</small><strong>{money(p.selling_price,currencyCode)}</strong></button>)}{available.length===0&&<p className="empty-products">No in-stock products match your search.</p>}</div></section>
   <section className="inventory-card checkout-card"><div className="inventory-card-heading"><div><h2>Current sale</h2><p>{cart.length} different product(s)</p></div><button className="table-action" type="button" onClick={()=>setCart([])}>Clear</button></div>
    {cart.length===0?<div className="empty-cart"><span>▤</span><b>Your cart is empty</b><small>Choose products to begin checkout.</small></div>:<div className="cart-lines">{cart.map(line=><div className="cart-line" key={line.product.id}><div><b>{line.product.name}</b><small>{money(line.product.selling_price,currencyCode)} each</small></div><input aria-label={"Quantity of "+line.product.name} type="number" min="1" max={Number(line.product.stock_quantity)} step="0.001" value={line.quantity} onChange={e=>setQty(line.product.id,Number(e.target.value))}/><strong>{money(Number(line.product.selling_price)*line.quantity,currencyCode)}</strong><button type="button" aria-label="Remove item" onClick={()=>remove(line.product.id)}>×</button></div>)}</div>}
    <form className="checkout-form" onSubmit={checkout}>
@@ -75,8 +80,8 @@ export default function SalesClient({businessId,businessName,currencyCode,busine
     {payment==="credit"&&<label>Amount paid now<input type="number" min="0" max={total} step="0.01" value={paid} onChange={e=>setPaid(e.target.value)} placeholder="0.00"/></label>}
     <label>Sale note (optional)<input value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Optional note"/></label>
     <div className="sale-totals"><div><span>Subtotal</span><b>{money(subtotal,currencyCode)}</b></div><div><span>Discount</span><b>−{money(discount,currencyCode)}</b></div><div className="grand-total"><span>Total due</span><strong>{money(total,currencyCode)}</strong></div>{payment==="credit"&&<div><span>Outstanding</span><b>{money(balance,currencyCode)}</b></div>}</div>
-    <button className="primary-button checkout-button" disabled={busy||!canSell||cart.length===0}>{busy?"Processing sale...":"Complete sale"}</button>
-    <small className="checkout-hint">Inventory is deducted only after the sale is successfully saved.</small>
+    <button className="primary-button checkout-button" disabled={busy||!isOnline||!canSell||cart.length===0}>{busy?"Processing sale...":"Complete sale"}</button>
+    <small className="checkout-hint">{isOnline?"Inventory is deducted only after the sale is successfully saved.":"Reconnect to complete this saved draft; no stock is deducted while offline."}</small>
    </form>
   </section></div>
   <section className="inventory-card sales-history"><div className="inventory-card-heading"><div><h2>Recent sales</h2><p>Latest 50 transactions</p></div></div><div className="product-table-wrap"><table className="product-table sales-table"><thead><tr><th>RECEIPT</th><th>CUSTOMER</th><th>DATE</th><th>PAYMENT</th><th>TOTAL</th><th>PAID</th><th>STATUS</th></tr></thead><tbody>{sales.map(s=><tr key={s.id}><td><b>{s.receipt_number}</b></td><td>{customerName(s)||"Walk-in"}</td><td>{new Date(s.sold_at).toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short"})}</td><td>{s.payment_method}</td><td><b>{money(s.total,currencyCode)}</b></td><td>{money(s.amount_paid,currencyCode)}</td><td><span className={s.status==="completed"?"product-status active":"product-status inactive"}>{s.status}</span></td></tr>)}{sales.length===0&&<tr><td colSpan={7} className="empty-products">No sales recorded yet.</td></tr>}</tbody></table></div></section>

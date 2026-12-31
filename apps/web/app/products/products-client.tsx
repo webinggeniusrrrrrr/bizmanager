@@ -147,10 +147,9 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
       } catch (err) { setError(err instanceof Error ? err.message : "Product saved, but image upload failed."); setBusy(false); return; }
       setMessage("Product updated successfully."); setEditingProduct(null); setImageFile(null); setImagePreview(""); setImageRemoved(false); setShowForm(false); router.refresh(); setBusy(false); return;
     }
-    const { data: newProductId, error: saveError } = await supabase.rpc("create_product_with_stock", {
+    const { data: newProductId, error: saveError } = await supabase.rpc("create_product", {
       p_business_id: businessId, p_name: name, p_sku: form.sku,
-      p_unit: "unit", p_purchase_price: numbers[0] / exchangeRate, p_selling_price: numbers[1] / exchangeRate,
-      p_stock_quantity: 0, p_low_stock_threshold: 0,
+      p_purchase_price: numbers[0] / exchangeRate, p_selling_price: numbers[1] / exchangeRate,
     });
     if (saveError) setError(saveError.message);
     else {

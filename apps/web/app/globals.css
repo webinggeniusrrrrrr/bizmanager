@@ -315,3 +315,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .secondary-button{transition:background .15s ease,border-color .15s ease,color .15s ease}
 .secondary-button:hover{background:#eaf5ef;border-color:#cce5d5;color:var(--green)}
 @media(max-width:600px){.auth-shell{min-height:100svh}.auth-card{width:min(100%,440px)}}
+
+/* Official BizManager brand mark: rounded logo treatment */
+.brand-logo,.auth-brand img,.feature-drawer-brand img{border-radius:14px;overflow:hidden;object-fit:cover;}

@@ -279,3 +279,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .transaction-results{margin-top:15px}.transaction-table{min-width:900px}
 @media(max-width:760px){.transaction-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.transaction-filter-grid{grid-template-columns:1fr}.transaction-filters{padding:14px}}
+
+/* BizManager operational tools */
+.report-export-actions{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 16px}
+.sale-search-row{display:flex;align-items:center;gap:9px}.sale-search-row .sale-search{flex:1;min-width:0;margin-bottom:14px}.sale-search-row .secondary-button{white-space:nowrap;margin-bottom:14px}
+.barcode-scanner{background:#f3f8f4;border:1px solid var(--line);border-radius:10px;padding:10px;margin:0 0 12px;text-align:center}
+.barcode-scanner video{width:100%;max-height:240px;object-fit:cover;border-radius:7px;background:#10271b}
+.barcode-scanner p{font-size:10px;color:var(--muted);margin:8px 0 2px}
+@media(max-width:600px){.report-export-actions{display:grid;grid-template-columns:1fr 1fr}.report-export-actions button{font-size:10px;padding:9px 7px}.sale-search-row{align-items:stretch}.sale-search-row .secondary-button{padding:9px;font-size:10px}}
+@media print{.no-print,.products-header,.inventory-footnote{display:none!important}.products-page,.sales-page{background:#fff}.products-content,.sales-content{padding:0;max-width:none}.inventory-card{border:0;box-shadow:none}}

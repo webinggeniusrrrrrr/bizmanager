@@ -275,6 +275,25 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
     setBusy(false);
   }
 
+  async function deleteProduct(product: Product) {
+    if (product.is_active) {
+      setError("Archive this product before deleting it.");
+      return;
+    }
+    const confirmed = window.confirm(`Permanently delete "${product.name}"? This action cannot be undone.`);
+    if (!confirmed) return;
+    setBusy(true); setError(""); setMessage("");
+    const { error: deleteError } = await supabase.from("products")
+      .delete().eq("id", product.id).eq("business_id", businessId).eq("is_active", false);
+    if (deleteError) {
+      setError(deleteError.message);
+    } else {
+      setProducts((old) => old.filter((p) => p.id !== product.id));
+      setMessage("Archived product deleted successfully.");
+    }
+    setBusy(false);
+  }
+
   return <main className="products-page">
     <header className="products-header">
       <Link href="/dashboard" className="products-brand"><img className="brand-logo" src="/bizmanager-logo.png" alt="BizManager logo" width="36" height="36" /><span>BizManager<small>{businessName}</small></span></Link>
@@ -323,7 +342,7 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
       </section>}
       <section className="inventory-card product-list-card"><div className="inventory-card-heading"><div><h2>Product list</h2><p>Prices and current stock quantities</p></div><input className="product-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products..." /></div>
         <div className="product-table-wrap"><table className="product-table"><thead><tr><th>PRODUCT</th><th>COST</th><th>SELLING PRICE</th><th>IN STOCK</th><th>STATUS</th>{canManage && <th>ACTION</th>}</tr></thead>
-          <tbody>{filtered.map((p) => <tr key={p.id}><td><div className="product-cell">{p.image_url ? <img className="product-thumb" src={p.image_url} alt="" /> : <span className="product-thumb-placeholder">IMG</span>}<div><b>{p.name}</b><small>{p.sku || "No SKU"}</small></div></div></td><td>{money(Number(p.purchase_price) * exchangeRate, currencyCode)}</td><td>{money(Number(p.selling_price) * exchangeRate, currencyCode)}</td><td><b>{Number(p.stock_quantity).toLocaleString("en-NG")} {p.unit}</b><small>Alert at {Number(p.low_stock_threshold)}</small></td><td><span className={p.is_active ? (Number(p.stock_quantity) <= Number(p.low_stock_threshold) ? "product-status low" : "product-status active") : "product-status inactive"}>{!p.is_active ? "Archived" : Number(p.stock_quantity) <= Number(p.low_stock_threshold) ? "Low stock" : "In stock"}</span></td>{canManage && <td><div className="product-actions"><button type="button" className="table-action" disabled={busy} onClick={() => startEdit(p)} aria-label={`Edit ${p.name}`}>Edit</button><button className="table-action" disabled={busy} onClick={() => toggleActive(p)}>{p.is_active ? "Archive" : "Restore"}</button></div></td>}</tr>)}
+          <tbody>{filtered.map((p) => <tr key={p.id}><td><div className="product-cell">{p.image_url ? <img className="product-thumb" src={p.image_url} alt="" /> : <span className="product-thumb-placeholder">IMG</span>}<div><b>{p.name}</b><small>{p.sku || "No SKU"}</small></div></div></td><td>{money(Number(p.purchase_price) * exchangeRate, currencyCode)}</td><td>{money(Number(p.selling_price) * exchangeRate, currencyCode)}</td><td><b>{Number(p.stock_quantity).toLocaleString("en-NG")} {p.unit}</b><small>Alert at {Number(p.low_stock_threshold)}</small></td><td><span className={p.is_active ? (Number(p.stock_quantity) <= Number(p.low_stock_threshold) ? "product-status low" : "product-status active") : "product-status inactive"}>{!p.is_active ? "Archived" : Number(p.stock_quantity) <= Number(p.low_stock_threshold) ? "Low stock" : "In stock"}</span></td>{canManage && <td><div className="product-actions"><button type="button" className="table-action" disabled={busy} onClick={() => startEdit(p)} aria-label={`Edit ${p.name}`}>Edit</button><button type="button" className="table-action" disabled={busy} onClick={() => toggleActive(p)}>{p.is_active ? "Archive" : "Restore"}</button><button type="button" className="table-action" disabled={busy || p.is_active} onClick={() => deleteProduct(p)} title={p.is_active ? "Archive this product before deleting it" : "Permanently delete this archived product"}>Delete</button></div></td>}</tr>)}
           {filtered.length === 0 && <tr><td colSpan={canManage ? 6 : 5} className="empty-products">{products.length ? "No products match your search." : "No products yet. Add your first product to start tracking inventory."}</td></tr>}</tbody>
         </table></div>
       </section>

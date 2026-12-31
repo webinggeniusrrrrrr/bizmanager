@@ -302,3 +302,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .auth-forgot a:hover{text-decoration:underline}
 .auth-submit{min-height:47px;border-radius:10px}
 @media(max-width:480px){.auth-shell{place-items:center;padding:16px 13px}.auth-card{padding:25px 19px;border-radius:18px}.auth-brand{margin-bottom:27px}.auth-card h1{font-size:25px}}
+
+/* Refined password controls and mobile browser chrome */
+.password-field button{width:36px;height:34px;display:grid;place-items:center;padding:0;background:#e8f5ed;border:1px solid #d6ebdd;border-radius:8px;color:var(--green)}
+.password-field button:hover{background:#d9eee1}
+.password-field button:focus-visible,.auth-form input:focus-visible{outline:3px solid #087a5040;outline-offset:2px}
+.auth-card{box-shadow:0 24px 70px rgba(7,92,62,.09)}
+.auth-card .primary-button{min-height:46px}
+.auth-forgot{display:flex;justify-content:flex-end;margin-top:1px}
+.auth-forgot a,.auth-switch a{color:var(--green);font-size:11px;font-weight:700;text-decoration:none}
+.auth-forgot a:hover,.auth-switch a:hover{text-decoration:underline}
+.secondary-button{transition:background .15s ease,border-color .15s ease,color .15s ease}
+.secondary-button:hover{background:#eaf5ef;border-color:#cce5d5;color:var(--green)}
+@media(max-width:600px){.auth-shell{min-height:100svh}.auth-card{width:min(100%,440px)}}

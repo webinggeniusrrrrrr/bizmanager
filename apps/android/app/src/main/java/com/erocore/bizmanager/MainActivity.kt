@@ -358,8 +358,24 @@ private fun Metric(label: String, value: String, note: String, icon: ImageVector
 
 @Composable
 fun Panel(title: String, subtitle: String, body: @Composable ColumnScope.() -> Unit) {
-    Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White), border = BorderStroke(1.dp, Line)) {
-        Column(Modifier.fillMaxWidth().padding(15.dp)) { Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold); Text(subtitle, color = Muted, fontSize = 9.sp); Spacer(Modifier.height(12.dp)); body() }
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, Color(0xFFE5EEE8)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(4.dp, 25.dp).background(Green, RoundedCornerShape(8.dp)))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.2).sp)
+                    if (subtitle.isNotBlank()) Text(subtitle, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+                }
+            }
+            Spacer(Modifier.height(17.dp))
+            body()
+        }
     }
 }
 

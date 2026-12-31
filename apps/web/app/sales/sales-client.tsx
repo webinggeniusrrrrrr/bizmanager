@@ -8,9 +8,9 @@ import { createClient } from "@/lib/supabase/client";
 type Product = { id:string; name:string; sku:string|null; selling_price:number|string; is_active:boolean };
 type Customer = { id:string; name:string; phone:string|null };
 type Sale = { id:string; receipt_number:string; status:string; payment_method:string; subtotal:number|string; discount:number|string; total:number|string; amount_paid:number|string; sold_at:string; customers:{name:string}|{name:string}[]|null; sale_items:{item_name:string;quantity:number|string;line_total:number|string}[] };
-type CartLine = { product:Product; quantity:1 };
+type CartLine = { product:Product; quantity:number; unitType:string };
 type BusinessProfile = { phone:string|null; address:string|null; logoUrl:string|null; receiptFooter:string|null; showPhone:boolean; showAddress:boolean };
-type Receipt = { receipt_number:string; subtotal:number; discount:number; total:number; amount_paid:number; balance:number; items:{name:string;quantity:number;unitPrice:number;lineTotal:number}[]; soldAt:string; paymentMethod:string };
+type Receipt = { receipt_number:string; subtotal:number; discount:number; total:number; amount_paid:number; balance:number; items:{name:string;quantity:number;unitType:string;unitPrice:number;lineTotal:number}[]; soldAt:string; paymentMethod:string };
 type Props = { businessId:string; businessName:string; currencyCode:string; exchangeRate:number; businessProfile:BusinessProfile; role:string; initialProducts:Product[]; customers:Customer[]; initialSales:Sale[] };
 const money=(n:number|string,currency:string)=>new Intl.NumberFormat("en-NG",{style:"currency",currency,maximumFractionDigits:2}).format(Number(n||0));
 const customerName=(s:Sale)=>Array.isArray(s.customers)?s.customers[0]?.name:s.customers?.name;
@@ -28,13 +28,13 @@ export default function SalesClient({businessId,businessName,currencyCode,exchan
  const [paid,setPaid]=useState(""); const [discount,setDiscount]=useState("0"); const [notes,setNotes]=useState("");
  const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [receipt,setReceipt]=useState<Receipt|null>(null);
  const canSell=["owner","manager","cashier"].includes(role);
- const subtotal=cart.reduce((sum,line)=>sum+Number(line.product.selling_price),0);
+ const subtotal=cart.reduce((sum,line)=>sum+Number(line.product.selling_price)*line.quantity,0);
  const discountBase=Math.max(0,Number(discount)||0)/exchangeRate;
  const total=Math.max(0,subtotal-discountBase);
  const amountPaid=payment==="credit"?(paid===""?0:Number(paid)/exchangeRate):total;
  const balance=Math.max(0,total-amountPaid);
  const available=products.filter(p=>(p.name+" "+(p.sku||"")).toLowerCase().includes(search.toLowerCase()));
- function add(product:Product){setCart(old=>old.some(x=>x.product.id===product.id)?old:[...old,{product,quantity:1}])}
+ function add(product:Product){setCart(old=>old.some(x=>x.product.id===product.id)?old.map(x=>x.product.id===product.id?{...x,quantity:x.quantity+1}:x):[...old,{product,quantity:1,unitType:"unit"}])}
  function remove(id:string){setCart(old=>old.filter(x=>x.product.id!==id))}
  async function checkout(e:FormEvent<HTMLFormElement>){
   e.preventDefault();setBusy(true);setError("");setReceipt(null);
@@ -42,10 +42,10 @@ export default function SalesClient({businessId,businessName,currencyCode,exchan
   if(!cart.length){setError("Add at least one product.");setBusy(false);return}
   if(Number(discount)<0||discountBase>subtotal){setError("Discount must be between zero and subtotal.");setBusy(false);return}
   if(payment==="credit"&&(!customerId||amountPaid<0||amountPaid>total)){setError("Choose a customer and enter a valid amount paid.");setBusy(false);return}
-  const {data,error:saveError}=await supabase.rpc("complete_sale",{p_business_id:businessId,p_items:cart.map(x=>({product_id:x.product.id})),p_payment_method:payment,p_amount_paid:payment==="credit"?amountPaid:null,p_discount:discountBase,p_customer_id:customerId||null,p_notes:notes});
+  const {data,error:saveError}=await supabase.rpc("complete_sale",{p_business_id:businessId,p_items:cart.map(x=>({product_id:x.product.id,quantity:x.quantity,unit_type:x.unitType})),p_payment_method:payment,p_amount_paid:payment==="credit"?amountPaid:null,p_discount:discountBase,p_customer_id:customerId||null,p_notes:notes});
   if(saveError){setError(saveError.message)}else{
    const saved=data as {receipt_number:string;subtotal:number;discount:number;total:number;amount_paid:number;balance:number};
-   setReceipt({...saved,items:cart.map(line=>({name:line.product.name,quantity:line.quantity,unitPrice:Number(line.product.selling_price)*exchangeRate,lineTotal:Number(line.product.selling_price)*exchangeRate})),soldAt:new Date().toISOString(),paymentMethod:payment});
+   setReceipt({...saved,items:cart.map(line=>({name:line.product.name,quantity:line.quantity,unitType:line.unitType,unitPrice:Number(line.product.selling_price)*exchangeRate,lineTotal:Number(line.product.selling_price)*line.quantity*exchangeRate})),soldAt:new Date().toISOString(),paymentMethod:payment});
    setCart([]);setDiscount("0");setPaid("");setNotes("");localStorage.removeItem("bizmanager-sale-draft-"+businessId);router.refresh();
   }
   setBusy(false);
@@ -67,7 +67,7 @@ export default function SalesClient({businessId,businessName,currencyCode,exchan
      {businessProfile.showAddress&&businessProfile.address&&<span><strong>Address:</strong> {businessProfile.address}</span>}
      {businessProfile.showPhone&&businessProfile.phone&&<span><strong>Phone:</strong> {businessProfile.phone}</span>}
      <span>{receipt.receipt_number}</span><span>{new Date(receipt.soldAt).toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short"})}</span><span>Payment: {receipt.paymentMethod}</span></div>
-    <table className="receipt-items"><thead><tr><th>Item</th><th>Price</th><th>Total</th></tr></thead><tbody>{receipt.items.map((item,index)=><tr key={index}><td>{item.name}</td><td>{money(item.unitPrice,currencyCode)}</td><td>{money(item.lineTotal,currencyCode)}</td></tr>)}</tbody></table>
+    <table className="receipt-items"><thead><tr><th>Item</th><th>Quantity</th><th>Price</th><th>Total</th></tr></thead><tbody>{receipt.items.map((item,index)=><tr key={index}><td>{item.name}</td><td>{item.quantity} {item.unitType}</td><td>{money(item.unitPrice,currencyCode)}</td><td>{money(item.lineTotal,currencyCode)}</td></tr>)}</tbody></table>
     <div className="receipt-totals"><div><span>Subtotal</span><b>{money(receipt.subtotal*exchangeRate,currencyCode)}</b></div><div><span>Discount</span><b>−{money(receipt.discount*exchangeRate,currencyCode)}</b></div><div className="receipt-grand"><span>Total</span><strong>{money(receipt.total*exchangeRate,currencyCode)}</strong></div><div><span>Amount paid</span><b>{money(receipt.amount_paid*exchangeRate,currencyCode)}</b></div>{receipt.balance>0&&<div><span>Balance due</span><b>{money(receipt.balance*exchangeRate,currencyCode)}</b></div>}</div>
     <p className="receipt-thanks">{businessProfile.receiptFooter||"Thank you for your business!"}</p>
    </div>
@@ -75,7 +75,7 @@ export default function SalesClient({businessId,businessName,currencyCode,exchan
   {!isOnline&&<div className="inventory-message">You are offline. Your current cart is saved on this device as a draft. Reconnect to complete the sale.</div>}{isOnline&&cart.length>0&&<div className="inventory-message success">Saved sale draft restored or kept on this device. You can complete checkout while online.</div>}
   <div className="sales-layout"><section className="inventory-card sale-products"><div className="inventory-card-heading"><div><h2>Choose products</h2><p>Select items to add to this sale</p></div></div><div className="sale-search-row"><input className="sale-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search products by name, SKU or barcode..."/><button type="button" className="secondary-button" onClick={()=>{setScanError("");setScanning(!scanning)}}>{scanning?"Stop scan":"Scan barcode"}</button></div>{scanning&&<div className="barcode-scanner"><video ref={videoRef} muted playsInline/><p>Point the camera at a product barcode.</p></div>}{scanError&&<p className="inventory-message">{scanError}</p>}<div className="sale-product-grid">{available.map(p=><button type="button" className="sale-product-option" key={p.id} onClick={()=>add(p)} disabled={!canSell}><span className="sale-product-symbol">＋</span><b>{p.name}</b><small>{p.sku||"No SKU"}</small><strong>{money(Number(p.selling_price)*exchangeRate,currencyCode)}</strong></button>)}{available.length===0&&<p className="empty-products">No products match your search.</p>}</div></section>
   <section className="inventory-card checkout-card"><div className="inventory-card-heading"><div><h2>Current sale</h2><p>{cart.length} different product(s)</p></div><button className="table-action" type="button" onClick={()=>setCart([])}>Clear</button></div>
-   {cart.length===0?<div className="empty-cart"><span>▤</span><b>Your cart is empty</b><small>Choose products to begin checkout.</small></div>:<div className="cart-lines">{cart.map(line=><div className="cart-line" key={line.product.id}><div><b>{line.product.name}</b><small>{money(Number(line.product.selling_price)*exchangeRate,currencyCode)}</small></div><strong>{money(Number(line.product.selling_price)*exchangeRate,currencyCode)}</strong><button type="button" aria-label="Remove item" onClick={()=>remove(line.product.id)}>×</button></div>)}</div>}
+   {cart.length===0?<div className="empty-cart"><span>▤</span><b>Your cart is empty</b><small>Choose products to begin checkout.</small></div>:<div className="cart-lines">{cart.map(line=><div className="cart-line" key={line.product.id}><div><b>{line.product.name}</b><small>{money(Number(line.product.selling_price)*exchangeRate,currencyCode)} each</small><div className="cart-line-controls"><label>Quantity<input aria-label={`Quantity for ${line.product.name}`} type="number" min="0.001" step="0.001" value={line.quantity} onChange={e=>setCart(old=>old.map(x=>x.product.id===line.product.id?{...x,quantity:Math.max(0.001,Number(e.target.value)||0.001)}:x))}/></label><label>Unit<select aria-label={`Unit for ${line.product.name}`} value={line.unitType} onChange={e=>setCart(old=>old.map(x=>x.product.id===line.product.id?{...x,unitType:e.target.value}:x))}><option value="unit">Unit</option><option value="piece">Piece</option><option value="bottle">Bottle</option><option value="sachet">Sachet</option><option value="can">Can</option><option value="drink">Drink</option><option value="pack">Pack</option><option value="box">Box</option><option value="carton">Carton</option><option value="kg">Kg</option><option value="gram">Gram</option><option value="litre">Litre</option><option value="dozen">Dozen</option></select></label></div></div><strong>{money(Number(line.product.selling_price)*line.quantity*exchangeRate,currencyCode)}</strong><button type="button" aria-label="Remove item" onClick={()=>remove(line.product.id)}>×</button></div>)}</div>}
    <form className="checkout-form" onSubmit={checkout}>
     <label>Customer (optional)<select value={customerId} onChange={e=>setCustomerId(e.target.value)}><option value="">No customer selected</option>{customers.map(c=><option key={c.id} value={c.id}>{c.name}{c.phone?" · "+c.phone:""}</option>)}</select></label>
     <label>Discount ({currencyCode})<input type="number" min="0" max={subtotal*exchangeRate} step="0.01" value={discount} onChange={e=>setDiscount(e.target.value)}/></label>

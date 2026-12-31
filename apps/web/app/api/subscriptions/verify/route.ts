@@ -46,20 +46,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Payment details do not match the selected subscription." }, { status: 400 });
     }
 
-    const now = new Date();
-    const { error: updatePaymentError } = await admin.from("subscription_payments")
-      .update({ status: "success", paid_at: transaction.paid_at || now.toISOString() })
-      .eq("id", payment.id).eq("status", "pending");
-    if (updatePaymentError) return NextResponse.json({ error: "Payment was verified but its record could not be updated. Contact support before paying again." }, { status: 500 });
+    const { data: applied, error: applyError } = await admin.rpc("apply_verified_subscription_payment", {
+      p_payment_id: payment.id,
+      p_plan_code: planCode,
+      p_paid_at: transaction.paid_at || new Date().toISOString()
+    });
+    if (applyError) return NextResponse.json({ error: "Payment was verified but subscription activation failed. Contact support before paying again." }, { status: 500 });
 
-    const { error: updateSubError } = await admin.from("business_subscriptions").update({
-      plan_code: planCode,
-      status: "active",
-      current_period_start: now.toISOString(),
-      current_period_end: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-      updated_at: now.toISOString()
-    }).eq("id", payment.subscription_id).eq("business_id", member.business_id);
-    if (updateSubError) return NextResponse.json({ error: "Payment was received, but subscription activation needs support." }, { status: 500 });
 
     return NextResponse.json({ success: true, message: "Payment verified. Your " + (planCode === "professional" ? "Professional" : "Business Plus") + " plan is active for 30 days." });
   } catch (error) {

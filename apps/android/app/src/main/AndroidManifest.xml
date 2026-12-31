@@ -3,6 +3,8 @@
     <application
         android:allowBackup="false"
         android:label="BizManager"
+        android:icon="@drawable/bizmanager_mark"
+        android:roundIcon="@drawable/bizmanager_mark"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">\n        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode" />

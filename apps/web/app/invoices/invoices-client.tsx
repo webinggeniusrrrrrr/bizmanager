@@ -12,7 +12,7 @@ type BarcodeWindow=Window&{JsBarcode?: (element:SVGElement,value:string,options?
 const money=(n:number|string,currency:string)=>new Intl.NumberFormat("en-NG",{style:"currency",currency,maximumFractionDigits:2}).format(Number(n||0));
 export default function PaymentSlipsClient({businessId,businessName,currencyCode,exchangeRate,businessProfile,products,initialSlips}:Props){
  const supabase=useMemo(()=>createClient(),[]);
- const [slips,setSlips]=useState(initialSlips);const [cart,setCart]=useState<{product:Product;quantity:number;unitType:string}[]>([]);
+ const [slips,setSlips]=useState(initialSlips);const [cart,setCart]=useState<{product:Product;quantity:number;unitType:string;sizeType:string}[]>([]);
  const [search,setSearch]=useState("");const [mode,setMode]=useState<"create"|"pay">("create");
  const [code,setCode]=useState("");const [selected,setSelected]=useState<Slip|null>(null);
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
@@ -44,7 +44,7 @@ export default function PaymentSlipsClient({businessId,businessName,currencyCode
   const {data,error:err}=await supabase.rpc("pay_payment_slip",{p_business_id:businessId,p_slip_code:selected.slip_code,p_payment_method:method});
   if(err){setError(err.message);setBusy(false);return}
   const saved=data as {sale_id:string;receipt_number:string;total:number;payment_method?:string};
-  const {data:rows}=await supabase.from("sale_items").select("item_name,quantity,unit_type,unit_price,line_total").eq("sale_id",saved.sale_id);
+  const {data:rows}=await supabase.from("sale_items").select("item_name,quantity,unit_type,size_type,unit_price,line_total").eq("sale_id",saved.sale_id);
   setReceipt({receipt_number:saved.receipt_number,total:Number(saved.total),payment_method:method,items:(rows||[]).map((x:any)=>({name:x.item_name,quantity:Number(x.quantity),unit_type:x.unit_type||"unit",size_type:x.size_type||"",unit_price:Number(x.unit_price),line_total:Number(x.line_total)}))});
   setSlips(old=>old.map(s=>s.id===selected.id?{...s,status:"paid"}:s));setSelected(null);setCode("");setNotice("Payment confirmed. The sale has been recorded.");setBusy(false);
  }

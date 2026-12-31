@@ -101,7 +101,7 @@ export default async function DashboardPage() {
         <section className="dashboard-panel">
           <div className="dashboard-panel-heading"><div><h2>Recent sales</h2><p>Your latest recorded transactions</p></div><Link href="/sales">View all sales <span>→</span></Link></div>
           {allSales.length ? <div className="dashboard-sales-list">{allSales.map((sale) => <div className="dashboard-sale-row" key={sale.id}>
-            <span className="dashboard-sale-symbol">₦</span><div className="dashboard-sale-info"><b>Receipt #{sale.receipt_number}</b><small>{shortDate(sale.sold_at)} · {sale.payment_method}</small></div>
+            <span className="dashboard-sale-symbol">{business.currency_code}</span><div className="dashboard-sale-info"><b>Receipt #{sale.receipt_number}</b><small>{shortDate(sale.sold_at)} · {sale.payment_method}</small></div>
             <div className="dashboard-sale-amount"><b>{money(Number(sale.total || 0))}</b><small className={sale.status === "completed" ? "dashboard-status-complete" : "dashboard-status-muted"}>{sale.status}</small></div>
           </div>)}</div> : <div className="dashboard-empty"><span>▤</span><b>No sales recorded yet</b><p>Your latest sales will appear here.</p><Link href="/sales" className="primary-button">Record a sale</Link></div>}
         </section>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 export default function LoginPage() {
   const [mode,setMode]=useState<"signin"|"signup">("signin");
-  const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
+  const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [showPassword,setShowPassword]=useState(false);
   const [busy,setBusy]=useState(false); const [message,setMessage]=useState(""); const [error,setError]=useState("");
   function getDestination() {
     const requested=new URLSearchParams(window.location.search).get("next");
@@ -30,7 +30,7 @@ export default function LoginPage() {
     <p className="muted">{mode==="signin"?"Sign in to continue to your business workspace.":"Start managing your business with BizManager."}</p>
     <form className="auth-form" onSubmit={submit}>
       <label htmlFor="email">Email address</label><input id="email" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/>
-      <label htmlFor="password">Password</label><input id="password" type="password" autoComplete={mode==="signin"?"current-password":"new-password"} minLength={8} required value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/>
+      <label htmlFor="password">Password</label><div className="password-field"><input id="password" type={showPassword?"text":"password"} autoComplete={mode==="signin"?"current-password":"new-password"} minLength={8} required value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/><button type="button" aria-label={showPassword?"Hide password":"Show password"} onClick={()=>setShowPassword(!showPassword)}>{showPassword?"Hide":"Show"}</button></div>{mode==="signin"&&<div className="auth-forgot"><Link href="/forgot-password">Forgot password?</Link></div>}
       {error&&<p className="form-error" role="alert">{error}</p>}{message&&<p className="form-success" role="status">{message}</p>}
       <button className="primary-button auth-submit" disabled={busy}>{busy?"Please wait…":mode==="signin"?"Sign in":"Create account"}</button>
     </form>

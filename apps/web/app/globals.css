@@ -288,3 +288,17 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .barcode-scanner p{font-size:10px;color:var(--muted);margin:8px 0 2px}
 @media(max-width:600px){.report-export-actions{display:grid;grid-template-columns:1fr 1fr}.report-export-actions button{font-size:10px;padding:9px 7px}.sale-search-row{align-items:stretch}.sale-search-row .secondary-button{padding:9px;font-size:10px}}
 @media print{.no-print,.products-header,.inventory-footnote{display:none!important}.products-page,.sales-page{background:#fff}.products-content,.sales-content{padding:0;max-width:none}.inventory-card{border:0;box-shadow:none}}
+
+
+/* Authentication polish and password controls */
+.auth-shell{min-height:100svh;padding:clamp(18px,5vw,42px) 16px;background:radial-gradient(ellipse at 15% 5%,#d9f0e2 0,transparent 42%),linear-gradient(145deg,#f5faf6,#edf5ef)}
+.auth-card{border-radius:22px;padding:clamp(24px,5vw,38px);box-shadow:0 22px 70px rgba(15,68,43,.10)}
+.auth-form input{min-height:46px;border-radius:11px;font-size:13px}
+.password-field{position:relative;display:flex;align-items:center}
+.password-field input{padding-right:66px}
+.password-field button{position:absolute;right:8px;border:0;border-radius:7px;padding:7px 9px;background:#edf6f0;color:var(--green);font-size:10px;font-weight:800;cursor:pointer}
+.auth-forgot{display:flex;justify-content:flex-end;margin-top:1px}
+.auth-forgot a{font-size:10px;font-weight:700;color:var(--green);text-decoration:none}
+.auth-forgot a:hover{text-decoration:underline}
+.auth-submit{min-height:47px;border-radius:10px}
+@media(max-width:480px){.auth-shell{place-items:center;padding:16px 13px}.auth-card{padding:25px 19px;border-radius:18px}.auth-brand{margin-bottom:27px}.auth-card h1{font-size:25px}}

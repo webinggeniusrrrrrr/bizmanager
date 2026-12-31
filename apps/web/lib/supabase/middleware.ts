@@ -40,7 +40,7 @@ export async function updateSession(request: NextRequest) {
     .maybeSingle();
 
   if (!member) {
-    if (pathname === "/setup" || pathname.startsWith("/api/")) return response;
+    if (pathname === "/setup") return response;
     const setupUrl = request.nextUrl.clone();
     setupUrl.pathname = "/setup";
     setupUrl.search = "";

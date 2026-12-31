@@ -24,7 +24,13 @@ data class BusinessWorkspace(
 
 data class AuthResult(val message: String, val needsConfirmation: Boolean = false)
 
-data class DashboardSnapshot(
+
+data class InventoryProduct(
+    val id: String, val name: String, val sku: String, val unit: String,
+    val purchasePrice: Double, val sellingPrice: Double, val stock: Double,
+    val threshold: Double, val active: Boolean
+)
+\ndata class DashboardSnapshot(
     val todaySales: Double, val todayCount: Int, val monthSales: Double, val monthCount: Int,
     val todayExpenses: Double, val monthExpenses: Double, val debts: Double,
     val productCount: Int, val lowStock: List<Pair<String, Double>>, val recent: List<Triple<String, Double, String>>
@@ -133,6 +139,49 @@ class AuthRepository(context: Context) {
         }
         DashboardSnapshot(total(daySales,"total"),daySales.length(),total(monthSales,"total"),monthSales.length(),
             total(dayExpenses,"amount"),total(monthExpenses,"amount"),total(debts,"balance"),products.length(),low,recent)
+    }
+
+
+    suspend fun loadProducts(workspace: BusinessWorkspace): List<InventoryProduct> = withContext(Dispatchers.IO) {
+        val token = prefs.getString("access_token", null) ?: throw IOException("Please sign in again.")
+        val text = get("/rest/v1/products?select=id,name,sku,unit,purchase_price,selling_price,stock_quantity,low_stock_threshold,is_active&business_id=eq.${workspace.id}&order=name.asc", token)
+        val array = JSONArray(text)
+        (0 until array.length()).mapNotNull { i ->
+            val p = array.optJSONObject(i) ?: return@mapNotNull null
+            InventoryProduct(p.optString("id"),p.optString("name"),p.optString("sku"),p.optString("unit","unit"),
+                p.optDouble("purchase_price"),p.optDouble("selling_price"),p.optDouble("stock_quantity"),
+                p.optDouble("low_stock_threshold"),p.optBoolean("is_active",true))
+        }
+    }
+
+    suspend fun createProduct(workspace: BusinessWorkspace, name: String, sku: String, unit: String, cost: Double, price: Double, stock: Double, threshold: Double) = withContext(Dispatchers.IO) {
+        val token = prefs.getString("access_token", null) ?: throw IOException("Please sign in again.")
+        val body = JSONObject().put("p_business_id",workspace.id).put("p_name",name).put("p_sku",sku)
+            .put("p_unit",unit).put("p_purchase_price",cost).put("p_selling_price",price)
+            .put("p_stock_quantity",stock).put("p_low_stock_threshold",threshold)
+        post("/rest/v1/rpc/create_product_with_stock",body,token)
+    }
+
+    suspend fun adjustStock(workspace: BusinessWorkspace, productId: String, change: Double, reason: String, note: String) = withContext(Dispatchers.IO) {
+        val token = prefs.getString("access_token", null) ?: throw IOException("Please sign in again.")
+        val body = JSONObject().put("p_business_id",workspace.id).put("p_product_id",productId)
+            .put("p_quantity_change",change).put("p_movement_type",reason).put("p_note",note)
+        post("/rest/v1/rpc/adjust_product_stock",body,token)
+    }
+
+    suspend fun setProductActive(workspace: BusinessWorkspace, productId: String, active: Boolean) = withContext(Dispatchers.IO) {
+        val token = prefs.getString("access_token", null) ?: throw IOException("Please sign in again.")
+        val req = Request.Builder().url("$baseUrl/rest/v1/products?id=eq.$productId&business_id=eq.${workspace.id}")
+            .header("apikey",apiKey).header("Authorization","Bearer $token").header("Content-Type","application/json")
+            .patch(JSONObject().put("is_active",active).toString().toRequestBody("application/json".toMediaType())).build()
+        execute(req)
+    }
+
+    private fun post(path: String, json: JSONObject, token: String): String {
+        val req = Request.Builder().url(baseUrl+path).header("apikey",apiKey)
+            .header("Authorization","Bearer $token").header("Content-Type","application/json")
+            .post(json.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
+        return execute(req)
     }
 
     suspend fun signOut() = withContext(Dispatchers.IO) {

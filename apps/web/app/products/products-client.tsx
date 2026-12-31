@@ -36,6 +36,7 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
   const [scanningStock, setScanningStock] = useState(false);
   const stockVideoRef = useRef<HTMLVideoElement | null>(null);
   const skuVideoRef = useRef<HTMLVideoElement | null>(null);
+  const productFormRef = useRef<HTMLElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -181,6 +182,10 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
   const filtered = products.filter((p) => `${p.name} ${p.sku ?? ""}`.toLowerCase().includes(search.toLowerCase()));
   const lowStock = products.filter((p) => p.is_active && Number(p.stock_quantity) <= Number(p.low_stock_threshold)).length;
 
+  useEffect(() => {
+    if (showForm && editingProduct) productFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [showForm, editingProduct]);
+
   function startEdit(product: Product) {
     setEditingProduct(product);
     setForm({ name: product.name, sku: product.sku ?? "", unit: product.unit, purchase: String(Number(product.purchase_price) * exchangeRate), selling: String(Number(product.selling_price) * exchangeRate), stock: String(product.stock_quantity), threshold: String(product.low_stock_threshold) });
@@ -287,7 +292,7 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
       </div>
       {error && <p className="inventory-message error">{error}</p>}
       {message && <p className="inventory-message success">{message}</p>}
-      {showForm && canManage && <section className="inventory-card"><div className="inventory-card-heading"><h2>{editingProduct ? "Edit product" : "Add a product"}</h2><span>{editingProduct ? "Update product details" : "New inventory item"}</span></div>
+      {showForm && canManage && <section ref={productFormRef} className="inventory-card" id="product-editor"><div className="inventory-card-heading"><h2>{editingProduct ? "Edit product" : "Add a product"}</h2><span>{editingProduct ? "Update product details" : "New inventory item"}</span></div>
         <form className="product-form" onSubmit={addProduct}>
           <label>Product name<input required maxLength={160} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Classic T-shirt" /></label>
           <label>Product image (optional)<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => chooseImage(e.target.files?.[0])} /></label>
@@ -318,7 +323,7 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
       </section>}
       <section className="inventory-card product-list-card"><div className="inventory-card-heading"><div><h2>Product list</h2><p>Prices and current stock quantities</p></div><input className="product-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products..." /></div>
         <div className="product-table-wrap"><table className="product-table"><thead><tr><th>PRODUCT</th><th>COST</th><th>SELLING PRICE</th><th>IN STOCK</th><th>STATUS</th>{canManage && <th>ACTION</th>}</tr></thead>
-          <tbody>{filtered.map((p) => <tr key={p.id}><td><div className="product-cell">{p.image_url ? <img className="product-thumb" src={p.image_url} alt="" /> : <span className="product-thumb-placeholder">IMG</span>}<div><b>{p.name}</b><small>{p.sku || "No SKU"}</small></div></div></td><td>{money(Number(p.purchase_price) * exchangeRate, currencyCode)}</td><td>{money(Number(p.selling_price) * exchangeRate, currencyCode)}</td><td><b>{Number(p.stock_quantity).toLocaleString("en-NG")} {p.unit}</b><small>Alert at {Number(p.low_stock_threshold)}</small></td><td><span className={p.is_active ? (Number(p.stock_quantity) <= Number(p.low_stock_threshold) ? "product-status low" : "product-status active") : "product-status inactive"}>{!p.is_active ? "Archived" : Number(p.stock_quantity) <= Number(p.low_stock_threshold) ? "Low stock" : "In stock"}</span></td>{canManage && <td><div className="product-actions"><button className="table-action" disabled={busy} onClick={() => startEdit(p)}>Edit</button><button className="table-action" disabled={busy} onClick={() => toggleActive(p)}>{p.is_active ? "Archive" : "Restore"}</button></div></td>}</tr>)}
+          <tbody>{filtered.map((p) => <tr key={p.id}><td><div className="product-cell">{p.image_url ? <img className="product-thumb" src={p.image_url} alt="" /> : <span className="product-thumb-placeholder">IMG</span>}<div><b>{p.name}</b><small>{p.sku || "No SKU"}</small></div></div></td><td>{money(Number(p.purchase_price) * exchangeRate, currencyCode)}</td><td>{money(Number(p.selling_price) * exchangeRate, currencyCode)}</td><td><b>{Number(p.stock_quantity).toLocaleString("en-NG")} {p.unit}</b><small>Alert at {Number(p.low_stock_threshold)}</small></td><td><span className={p.is_active ? (Number(p.stock_quantity) <= Number(p.low_stock_threshold) ? "product-status low" : "product-status active") : "product-status inactive"}>{!p.is_active ? "Archived" : Number(p.stock_quantity) <= Number(p.low_stock_threshold) ? "Low stock" : "In stock"}</span></td>{canManage && <td><div className="product-actions"><button type="button" className="table-action" disabled={busy} onClick={() => startEdit(p)} aria-label={`Edit ${p.name}`}>Edit</button><button className="table-action" disabled={busy} onClick={() => toggleActive(p)}>{p.is_active ? "Archive" : "Restore"}</button></div></td>}</tr>)}
           {filtered.length === 0 && <tr><td colSpan={canManage ? 6 : 5} className="empty-products">{products.length ? "No products match your search." : "No products yet. Add your first product to start tracking inventory."}</td></tr>}</tbody>
         </table></div>
       </section>

@@ -103,7 +103,7 @@ private fun BizManagerApp(repository: AuthRepository) {
                     scope.launch { repository.signOut(); signedIn = false; workspace = null }
                 }
             )
-            else -> WorkspaceApp(workspace!!, onSignOut = {
+            else -> WorkspaceApp(workspace!!, repository, onSignOut = {
                 scope.launch { repository.signOut(); signedIn = false; workspace = null }
             })
         }
@@ -198,7 +198,7 @@ private fun NoBusinessScreen(onSignOut: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WorkspaceApp(workspace: BusinessWorkspace, onSignOut: () -> Unit) {
+private fun WorkspaceApp(workspace: BusinessWorkspace, repository: AuthRepository, onSignOut: () -> Unit) {
     var selected by remember { mutableStateOf("Overview") }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()

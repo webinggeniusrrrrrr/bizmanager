@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import ReportExport from "./report-export";
 
 export default async function ReportsPage(){
  const supabase=await createClient(); const {data:claims}=await supabase.auth.getClaims(); const userId=claims?.claims?.sub;
@@ -29,7 +30,7 @@ export default async function ReportsPage(){
  const metrics=[["Net sales",netSales,"After recorded discounts"],["Cost of goods sold",cogs,"Based on saved item cost snapshots"],["Gross profit",grossProfit,"Net sales less cost of goods"],["Operating expenses",expenseTotal,"Expenses recorded this month"],["Estimated operating profit",operatingProfit,"Gross profit less operating expenses"],["Outstanding receivables",receivables,"Unpaid customer balances"]];
  return <main className="products-page"><header className="products-header"><Link href="/dashboard" className="products-brand"><span className="brand-mark">B</span><span>BizManager<small>{business?.name}</small></span></Link><nav><Link href="/dashboard">Overview</Link><Link href="/products">Products</Link><Link href="/sales">Sales</Link><Link href="/expenses">Expenses</Link><span className="current">Reports</span></nav><Link className="secondary-button" href="/dashboard">Back to dashboard</Link></header>
  <section className="products-content"><div className="products-title-row"><div><p className="eyebrow">BUSINESS PERFORMANCE</p><h1>Financial reports</h1><p className="muted">Monthly overview · {new Date(monthStart+"T12:00:00+01:00").toLocaleDateString("en-NG",{month:"long",year:"numeric"})}</p></div><span className="sale-count">Live business data</span></div>
- <div className="report-grid">{metrics.map(([label,value,note])=><article className="report-card" key={String(label)}><span>{label}</span><strong>{money(Number(value))}</strong><small>{note}</small></article>)}</div>
+ <ReportExport currencyCode={business?.currency_code||"NGN"} sales={activeSales.map(s=>({receipt:"",date:s.sold_at,total:Number(s.total||0),discount:Number(s.discount||0),status:s.status}))} expenses={(expenses||[]).map(e=>({date:e.expense_date,category:e.category,amount:Number(e.amount||0)}))} metrics={metrics.map(([label,value])=>({label:String(label),value:Number(value)}))}/><div className="report-grid">{metrics.map(([label,value,note])=><article className="report-card" key={String(label)}><span>{label}</span><strong>{money(Number(value))}</strong><small>{note}</small></article>)}</div>
  <section className="inventory-card"><div className="inventory-card-heading"><div><h2>Expense breakdown</h2><p>Current month by category</p></div></div>{categories.length?<div className="report-breakdown">{categories.map(([category,amount])=><div className="report-breakdown-row" key={category}><b>{category}</b><span>{money(amount)}</span><i style={{width:Math.max(2,amount/Math.max(...categories.map(x=>x[1]))*100)+"%"}}/></div>)}</div>:<p className="empty-products">No expenses recorded for this month.</p>}</section>
  <p className="inventory-footnote">Operating profit is an estimate based on completed sales and recorded expenses. It excludes taxes, financing costs and unrecorded costs. Receivables are shown separately and are not counted as revenue a second time.</p>
  </section></main>;

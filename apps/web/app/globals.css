@@ -172,11 +172,17 @@
 .receipt-grand{border-top:1px solid #dce4dd;padding-top:9px;font-size:14px!important;color:#087a50}
 .receipt-thanks{text-align:center;border-top:1px dashed #cbd5cd;margin:18px 0 0;padding-top:12px;color:#536158;font-size:11px}
 @media print{
- @page{size:auto;margin:12mm}
- body{background:#fff!important}
+ @page{size:80mm auto;margin:0}
+ html,body{width:80mm!important;margin:0!important;padding:0!important;background:#fff!important}
  body *{visibility:hidden!important}
  #printable-receipt,#printable-receipt *{visibility:visible!important}
- #printable-receipt{position:absolute!important;left:0!important;top:0!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+ #printable-receipt{position:absolute!important;left:0!important;top:0!important;width:80mm!important;max-width:80mm!important;min-height:0!important;box-sizing:border-box!important;margin:0!important;padding:3mm!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important}
+ #printable-receipt .receipt-items{width:100%!important;table-layout:fixed!important}
+ #printable-receipt .receipt-items th,#printable-receipt .receipt-items td{padding:2mm 1mm!important;font-size:9px!important;overflow-wrap:anywhere!important}
+ #printable-receipt .receipt-items th:first-child,#printable-receipt .receipt-items td:first-child{width:38%!important;text-align:left!important}
+ #printable-receipt .receipt-items th:not(:first-child),#printable-receipt .receipt-items td:not(:first-child){text-align:right!important}
+ #printable-receipt .receipt-totals{max-width:100%!important}
+ #printable-receipt .receipt-logo{max-width:16mm!important;max-height:16mm!important}
  .no-print{display:none!important}
 }
 @media(max-width:560px){.receipt-actions{align-items:flex-start;flex-direction:column}.receipt-actions>div{width:100%;justify-content:space-between}.printable-receipt{padding:16px}}

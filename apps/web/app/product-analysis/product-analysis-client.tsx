@@ -33,11 +33,8 @@ export default function ProductAnalysisClient({businessName,currencyCode,exchang
   return {daily:[...byDay.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([date,totals])=>({date,ranked:rank(totals)})),monthly:rank(byMonth)};
  },[periodRows,products]);
  const formatRank=(entry:{name:string;quantity:number}|undefined)=>entry?entry.name+" · "+entry.quantity.toLocaleString("en-NG")+" sold":"—";
- const latestSoldProducts=useMemo(()=>{
-  const productNames=new Map(products.map(p=>[p.id,p.name]));
-  return [...periodRows].sort((a,b)=>b.sale!.sold_at.localeCompare(a.sale!.sold_at)).slice(0,2).map(({item})=>productNames.get(item.product_id!)||"Unknown product");
- },[periodRows,products]);
- const topTwoProducts=productRankings.monthly.slice(0,2).map(entry=>entry.name);
+ const topProduct=productRankings.monthly[0];
+ const leastProduct=productRankings.monthly.length?productRankings.monthly[productRankings.monthly.length-1]:undefined;
 
 
  const daily=useMemo(()=>{
@@ -62,8 +59,8 @@ export default function ProductAnalysisClient({businessName,currencyCode,exchang
       <div className="product-table-wrap"><table className="product-table"><thead><tr><th>DATE</th><th>REVENUE</th><th>EST. PROFIT</th><th>LINE ENTRIES</th></tr></thead><tbody>{daily.map(d=><tr key={d.date}><td>{new Date(d.date+"T12:00:00").toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"numeric"})}</td><td>{fmt(d.revenue)}</td><td>{fmt(d.revenue-d.cost)}</td><td>{d.sales}</td></tr>)}</tbody></table></div>
      </>:<p className="empty-products">No completed sales for this product in the selected month.</p>}
     </section>
-    <section className="inventory-card"><div className="inventory-card-heading"><div><h2>Top and latest sold products</h2><p>Only the two highest-selling products and two most recently sold products · {month}</p></div></div>
-     <div className="analysis-summary-grid"><div><span>Top 2 most sold products this month</span>{topTwoProducts.length?<ol>{topTwoProducts.map((name,index)=><li key={index}><b>{name}</b></li>)}</ol>:<b>—</b>}</div><div><span>Last 2 sold products</span>{latestSoldProducts.length?<ol>{latestSoldProducts.map((name,index)=><li key={index}><b>{name}</b></li>)}</ol>:<b>—</b>}</div></div>
+    <section className="inventory-card"><div className="inventory-card-heading"><div><h2>Top and least sold products</h2><p>One highest-selling and one lowest-selling product by quantity · {month}</p></div></div>
+     <div className="analysis-summary-grid"><div><span>Top-selling product this month</span><b>{topProduct?topProduct.name:"—"}</b></div><div><span>Least-selling product this month</span><b>{leastProduct?leastProduct.name:"—"}</b></div></div>
     </section>
     <section className="inventory-card"><div className="inventory-card-heading"><div><h2>Monthly summary</h2><p>Performance overview for {new Date(month+"-01T12:00:00").toLocaleDateString("en-NG",{month:"long",year:"numeric"})}</p></div></div><div className="analysis-summary-grid"><div><span>Days with sales</span><b>{daily.length} / {daysInMonth}</b></div><div><span>Average daily revenue</span><b>{fmt(daily.length?totals.revenue/daily.length:0)}</b></div><div><span>Cost of goods sold</span><b>{fmt(totals.cost)}</b></div></div></section>
    </>}

@@ -1,0 +1,4 @@
+import AdminLoginForm from "./form";
+export const dynamic="force-dynamic";
+export default function AdminLoginPage(){return <main className="admin-login-shell"><section className="admin-login-card"><Link href="/" className="admin-login-brand"><img src="/bizmanager-logo.png" alt="" width="48" height="48"/>BizManager <small>ADMINISTRATION</small></Link><p className="eyebrow">RESTRICTED ACCESS</p><h1>Admin sign in</h1><p className="muted">Sign in with your authorised administrator account to manage BizManager.</p><AdminLoginForm/><p className="admin-login-foot">This portal is for authorised platform administrators only.</p></section></main>;}
+import Link from "next/link";

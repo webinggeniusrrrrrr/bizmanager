@@ -13,14 +13,14 @@ type Product = {
 };
 
 type Props = {
-  businessId: string; businessName: string; currencyCode: string;
+  businessId: string; businessName: string; currencyCode: string; exchangeRate: number;
   role: string; initialProducts: Product[];
 };
 
 const money = (value: number | string, currency: string) =>
   new Intl.NumberFormat("en-NG", { style: "currency", currency, maximumFractionDigits: 2 }).format(Number(value || 0));
 
-export default function ProductsClient({ businessId, businessName, currencyCode, role, initialProducts }: Props) {
+export default function ProductsClient({ businessId, businessName, currencyCode, exchangeRate, role, initialProducts }: Props) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [products, setProducts] = useState(initialProducts);
@@ -109,7 +109,7 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
     if (numbers.some((n) => !Number.isFinite(n) || n < 0)) { setError("Prices and stock values must be zero or higher."); setBusy(false); return; }
     const { error: saveError } = await supabase.rpc("create_product_with_stock", {
       p_business_id: businessId, p_name: name, p_sku: form.sku, p_unit: form.unit,
-      p_purchase_price: numbers[0], p_selling_price: numbers[1],
+      p_purchase_price: numbers[0] / exchangeRate, p_selling_price: numbers[1] / exchangeRate,
       p_stock_quantity: numbers[2], p_low_stock_threshold: numbers[3],
     });
     if (saveError) setError(saveError.message);
@@ -156,7 +156,7 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
       <Link className="secondary-button" href="/dashboard">Back to dashboard</Link>
     </header>
     <section className="products-content">
-      <div className="products-title-row"><div><p className="eyebrow">INVENTORY MANAGEMENT</p><h1>Products &amp; inventory</h1><p className="muted">Keep your product list, prices and stock levels up to date.</p></div>
+      <div className="products-title-row"><div><p className="eyebrow">INVENTORY MANAGEMENT</p><h1>Products &amp; inventory</h1><p className="muted">Keep your product list, prices and stock levels up to date. Prices are entered in {currencyCode} and stored in NGN.</p></div>
         {canManage && <button className="primary-button" onClick={() => setShowForm(!showForm)}>{showForm ? "Close form" : "+ Add product"}</button>}
       </div>
       <div className="inventory-stats">
@@ -191,7 +191,7 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
       </section>}
       <section className="inventory-card product-list-card"><div className="inventory-card-heading"><div><h2>Product list</h2><p>Prices and current stock quantities</p></div><input className="product-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products..." /></div>
         <div className="product-table-wrap"><table className="product-table"><thead><tr><th>PRODUCT</th><th>COST</th><th>SELLING PRICE</th><th>IN STOCK</th><th>STATUS</th>{canManage && <th>ACTION</th>}</tr></thead>
-          <tbody>{filtered.map((p) => <tr key={p.id}><td><b>{p.name}</b><small>{p.sku || "No SKU"}</small></td><td>{money(p.purchase_price, currencyCode)}</td><td>{money(p.selling_price, currencyCode)}</td><td><b>{Number(p.stock_quantity).toLocaleString("en-NG")} {p.unit}</b><small>Alert at {Number(p.low_stock_threshold)}</small></td><td><span className={p.is_active ? (Number(p.stock_quantity) <= Number(p.low_stock_threshold) ? "product-status low" : "product-status active") : "product-status inactive"}>{!p.is_active ? "Archived" : Number(p.stock_quantity) <= Number(p.low_stock_threshold) ? "Low stock" : "In stock"}</span></td>{canManage && <td><button className="table-action" disabled={busy} onClick={() => toggleActive(p)}>{p.is_active ? "Archive" : "Restore"}</button></td>}</tr>)}
+          <tbody>{filtered.map((p) => <tr key={p.id}><td><b>{p.name}</b><small>{p.sku || "No SKU"}</small></td><td>{money(Number(p.purchase_price) * exchangeRate, currencyCode)}</td><td>{money(Number(p.selling_price) * exchangeRate, currencyCode)}</td><td><b>{Number(p.stock_quantity).toLocaleString("en-NG")} {p.unit}</b><small>Alert at {Number(p.low_stock_threshold)}</small></td><td><span className={p.is_active ? (Number(p.stock_quantity) <= Number(p.low_stock_threshold) ? "product-status low" : "product-status active") : "product-status inactive"}>{!p.is_active ? "Archived" : Number(p.stock_quantity) <= Number(p.low_stock_threshold) ? "Low stock" : "In stock"}</span></td>{canManage && <td><button className="table-action" disabled={busy} onClick={() => toggleActive(p)}>{p.is_active ? "Archive" : "Restore"}</button></td>}</tr>)}
           {filtered.length === 0 && <tr><td colSpan={canManage ? 6 : 5} className="empty-products">{products.length ? "No products match your search." : "No products yet. Add your first product to start tracking inventory."}</td></tr>}</tbody>
         </table></div>
       </section>

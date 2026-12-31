@@ -64,7 +64,7 @@ export default async function BusinessSettingsPage({ searchParams }: { searchPar
 
   return <main className="products-page">
     <header className="products-header">
-      <Link href="/dashboard" className="products-brand"><span className="brand-mark">B</span><span>BizManager<small>{business.name}</small></span></Link>
+      <Link href="/dashboard" className="products-brand"><img className="brand-logo" src="/bizmanager-logo.png" alt="BizManager logo" width="36" height="36" /><span>BizManager<small>{business.name}</small></span></Link>
       <nav><Link href="/dashboard">Overview</Link><Link href="/products">Products</Link><Link href="/sales">Sales</Link><Link href="/customers">Customers</Link><Link href="/expenses">Expenses</Link><Link href="/reports">Reports</Link><span className="current">Business settings</span></nav>
       <Link className="secondary-button" href="/dashboard">Back to dashboard</Link>
     </header>

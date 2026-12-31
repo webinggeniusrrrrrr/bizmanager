@@ -38,6 +38,10 @@ data class DashboardSnapshot(
 )
 
 
+
+data class SaleCustomer(val id: String, val name: String, val phone: String)
+data class SaleReceipt(val receiptNumber: String, val subtotal: Double, val discount: Double, val total: Double, val amountPaid: Double, val balance: Double)
+
 class AuthRepository(context: Context) {
     private val baseUrl = BuildConfig.SUPABASE_URL
     private val apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
@@ -176,6 +180,30 @@ class AuthRepository(context: Context) {
             .header("apikey",apiKey).header("Authorization","Bearer $token").header("Content-Type","application/json")
             .patch(JSONObject().put("is_active",active).toString().toRequestBody("application/json".toMediaType())).build()
         execute(req)
+    }
+
+
+    suspend fun loadSaleCustomers(workspace: BusinessWorkspace): List<SaleCustomer> = withContext(Dispatchers.IO) {
+        val token = prefs.getString("access_token", null) ?: throw IOException("Please sign in again.")
+        val data = JSONArray(get("/rest/v1/customers?select=id,name,phone&business_id=eq.${workspace.id}&order=name.asc", token))
+        (0 until data.length()).mapNotNull { i ->
+            val c = data.optJSONObject(i) ?: return@mapNotNull null
+            SaleCustomer(c.optString("id"), c.optString("name"), c.optString("phone"))
+        }
+    }
+
+    suspend fun completeSale(workspace: BusinessWorkspace, items: List<Pair<String, Double>>, paymentMethod: String, amountPaid: Double?, discount: Double, customerId: String?, notes: String): SaleReceipt = withContext(Dispatchers.IO) {
+        val token = prefs.getString("access_token", null) ?: throw IOException("Please sign in again.")
+        if (workspace.role !in listOf("owner", "manager", "cashier")) throw IOException("You do not have permission to record sales.")
+        val lines = JSONArray()
+        items.forEach { (id, quantity) -> lines.put(JSONObject().put("product_id", id).put("quantity", quantity)) }
+        val body = JSONObject().put("p_business_id", workspace.id).put("p_items", lines)
+            .put("p_payment_method", paymentMethod).put("p_amount_paid", amountPaid ?: JSONObject.NULL)
+            .put("p_discount", discount).put("p_customer_id", customerId ?: JSONObject.NULL)
+            .put("p_notes", notes)
+        val result = JSONObject(post("/rest/v1/rpc/complete_sale", body, token))
+        SaleReceipt(result.optString("receipt_number"), result.optDouble("subtotal"), result.optDouble("discount"),
+            result.optDouble("total"), result.optDouble("amount_paid"), result.optDouble("balance"))
     }
 
     private fun post(path: String, json: JSONObject, token: String): String {

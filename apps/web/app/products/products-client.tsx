@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -26,11 +26,59 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
   const [products, setProducts] = useState(initialProducts);
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [scanningSku, setScanningSku] = useState(false);
+  const [scanMessage, setScanMessage] = useState("");
+  const skuVideoRef = useRef<HTMLVideoElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [form, setForm] = useState({ name: "", sku: "", unit: "unit", purchase: "0", selling: "0", stock: "0", threshold: "5" });
   const [adjustment, setAdjustment] = useState({ productId: "", change: "", type: "purchase", note: "" });
+  useEffect(() => {
+    if (!scanningSku) return;
+    let stream: MediaStream | null = null;
+    let timer: number | undefined;
+    let stopped = false;
+    const start = async () => {
+      try {
+        const browser = window as unknown as {
+          BarcodeDetector?: new (options?: { formats: string[] }) => {
+            detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
+          };
+        };
+        if (!browser.BarcodeDetector) throw new Error("Barcode scanning is not supported by this browser. You can still type the SKU.");
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access is unavailable on this device.");
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } });
+        if (stopped) { stream.getTracks().forEach((track) => track.stop()); return; }
+        const video = skuVideoRef.current;
+        if (!video) throw new Error("Camera preview could not be started.");
+        video.srcObject = stream;
+        await video.play();
+        const detector = new browser.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code"] });
+        timer = window.setInterval(async () => {
+          try {
+            const results = await detector.detect(video);
+            const value = results[0]?.rawValue?.trim();
+            if (value) {
+              setForm((current) => ({ ...current, sku: value }));
+              setScanMessage("Barcode captured. SKU has been filled in.");
+              setScanningSku(false);
+            }
+          } catch { /* Ignore frames that cannot be decoded. */ }
+        }, 400);
+      } catch (err) {
+        setScanMessage(err instanceof Error ? err.message : "Unable to start the barcode scanner.");
+        setScanningSku(false);
+      }
+    };
+    void start();
+    return () => {
+      stopped = true;
+      if (timer !== undefined) window.clearInterval(timer);
+      stream?.getTracks().forEach((track) => track.stop());
+    };
+  }, [scanningSku]);
+
   const canManage = role === "owner" || role === "manager";
   const filtered = products.filter((p) => `${p.name} ${p.sku ?? ""}`.toLowerCase().includes(search.toLowerCase()));
   const lowStock = products.filter((p) => p.is_active && Number(p.stock_quantity) <= Number(p.low_stock_threshold)).length;
@@ -103,7 +151,9 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
       {showForm && canManage && <section className="inventory-card"><div className="inventory-card-heading"><h2>Add a product</h2><span>New inventory item</span></div>
         <form className="product-form" onSubmit={addProduct}>
           <label>Product name<input required maxLength={160} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Classic T-shirt" /></label>
-          <label>SKU (optional)<input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} placeholder="e.g. TS-001" /></label>
+          <label>SKU (optional)<div className="sku-entry-row"><input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} placeholder="Scan or enter barcode" /><button type="button" className="secondary-button" onClick={() => { setScanMessage(""); setScanningSku((value) => !value); }}>{scanningSku ? "Stop scan" : "Scan barcode"}</button></div></label>
+          {scanningSku && <div className="barcode-scanner sku-barcode-scanner"><video ref={skuVideoRef} muted playsInline /><p>Point your camera at the product barcode. It will fill the SKU automatically.</p></div>}
+          {scanMessage && <p className="inventory-message">{scanMessage}</p>}
           <label>Unit<input value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder="unit, pack, bottle..." /></label>
           <label>Cost price<input type="number" min="0" step="0.01" value={form.purchase} onChange={(e) => setForm({ ...form, purchase: e.target.value })} /></label>
           <label>Selling price<input type="number" min="0" step="0.01" value={form.selling} onChange={(e) => setForm({ ...form, selling: e.target.value })} /></label>

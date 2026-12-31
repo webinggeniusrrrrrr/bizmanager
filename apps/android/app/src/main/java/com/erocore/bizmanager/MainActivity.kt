@@ -32,13 +32,13 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
-private val Green = Color(0xFF087A50)
-private val DeepGreen = Color(0xFF075C3E)
-private val Ink = Color(0xFF17251F)
-private val Muted = Color(0xFF78857E)
-private val Canvas = Color(0xFFF6F8F6)
-private val Line = Color(0xFFE8EEE9)
-private val Mint = Color(0xFFEAF5EF)
+val Green = Color(0xFF087A50)
+val DeepGreen = Color(0xFF075C3E)
+val Ink = Color(0xFF17251F)
+val Muted = Color(0xFF78857E)
+val Canvas = Color(0xFFF6F8F6)
+val Line = Color(0xFFE8EEE9)
+val Mint = Color(0xFFEAF5EF)
 
 private data class Page(val name: String, val detail: String, val icon: ImageVector)
 private val pages = listOf(
@@ -343,14 +343,14 @@ private fun Metric(label: String, value: String, note: String, icon: ImageVector
 }
 
 @Composable
-private fun Panel(title: String, subtitle: String, body: @Composable ColumnScope.() -> Unit) {
+fun Panel(title: String, subtitle: String, body: @Composable ColumnScope.() -> Unit) {
     Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White), border = BorderStroke(1.dp, Line)) {
         Column(Modifier.fillMaxWidth().padding(15.dp)) { Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold); Text(subtitle, color = Muted, fontSize = 9.sp); Spacer(Modifier.height(12.dp)); body() }
     }
 }
 
 @Composable
-private fun Empty(title: String, subtitle: String, icon: ImageVector) {
+fun Empty(title: String, subtitle: String, icon: ImageVector) {
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(icon, null, tint = Green, modifier = Modifier.size(25.dp)); Spacer(Modifier.height(6.dp))
         Text(title, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold); Text(subtitle, color = Muted, fontSize = 9.sp)

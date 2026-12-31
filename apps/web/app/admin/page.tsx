@@ -31,7 +31,7 @@ export default async function AdminPage() {
   const email = String(auth?.claims?.email || "").trim().toLowerCase();
   const allowed = (process.env.ADMIN_EMAILS || "").split(",").map((item) => item.trim().toLowerCase()).filter(Boolean);
 
-  if (error || !auth?.claims?.sub) redirect("/login");
+  if (error || !auth?.claims?.sub) redirect("/admin/login");
   if (!email || !allowed.includes(email)) redirect("/dashboard");
 
   const admin = createSubscriptionAdmin();

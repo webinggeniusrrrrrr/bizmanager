@@ -151,10 +151,10 @@ class AuthRepository(context: Context) {
                     val error = JSONObject(body)
                     error.optString("msg").ifBlank {
                         error.optString("message").ifBlank {
-                            error.optString("error_description").ifBlank { "Request failed (\${response.code})." }
+                            error.optString("error_description").ifBlank { "Request failed (${response.code})." }
                         }
                     }
-                } catch (_: Exception) { "Request failed (\${response.code})." }
+                } catch (_: Exception) { "Request failed (${response.code})." }
                 throw IOException(message)
             }
             return body

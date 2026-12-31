@@ -42,6 +42,13 @@ data class DashboardSnapshot(
 data class SaleCustomer(val id: String, val name: String, val phone: String)
 data class SaleReceipt(val receiptNumber: String, val subtotal: Double, val discount: Double, val total: Double, val amountPaid: Double, val balance: Double)
 
+data class TransactionRow(val id:String,val receipt:String,val total:Double,val paid:Double,val status:String,val method:String,val soldAt:String,val notes:String,val customer:String)
+data class CustomerRecord(val id:String,val name:String,val phone:String,val email:String,val notes:String)
+data class DebtRow(val id:String,val customer:String,val original:Double,val balance:Double,val dueDate:String,val status:String)
+data class ExpenseRecord(val id:String,val category:String,val description:String,val amount:Double,val method:String,val date:String)
+data class ActivityRecord(val id:String,val actorId:String,val action:String,val entityType:String,val details:String,val createdAt:String)
+data class MemberRecord(val id:String,val userId:String,val role:String,val createdAt:String)
+
 class AuthRepository(context: Context) {
     private val baseUrl = BuildConfig.SUPABASE_URL
     private val apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
@@ -212,6 +219,70 @@ class AuthRepository(context: Context) {
         val result = JSONObject(post("/rest/v1/rpc/complete_sale", body, token))
         SaleReceipt(result.optString("receipt_number"), result.optDouble("subtotal"), result.optDouble("discount"),
             result.optDouble("total"), result.optDouble("amount_paid"), result.optDouble("balance"))
+    }
+
+
+    suspend fun loadTransactions(w: BusinessWorkspace): List<TransactionRow> = withContext(Dispatchers.IO) {
+        val t=prefs.getString("access_token",null)?:throw IOException("Please sign in again.")
+        val a=JSONArray(get("/rest/v1/sales?select=id,receipt_number,total,amount_paid,status,payment_method,sold_at,notes,customer_id&business_id=eq."+w.id+"&order=sold_at.desc&limit=250",t))
+        val cs=runCatching{loadSaleCustomers(w).associateBy{it.id}}.getOrDefault(emptyMap())
+        (0 until a.length()).mapNotNull{i->a.optJSONObject(i)?.let{x->
+            val cid=x.optString("customer_id")
+            TransactionRow(x.optString("id"),x.optString("receipt_number"),x.optDouble("total"),x.optDouble("amount_paid"),x.optString("status"),x.optString("payment_method"),x.optString("sold_at"),x.optString("notes"),cs[cid]?.name.orEmpty())
+        }}
+    }
+    suspend fun loadCustomers(w:BusinessWorkspace):List<CustomerRecord> = withContext(Dispatchers.IO){
+        val t=prefs.getString("access_token",null)?:throw IOException("Please sign in again.")
+        val a=JSONArray(get("/rest/v1/customers?select=id,name,phone,email,notes&business_id=eq."+w.id+"&order=name.asc",t))
+        (0 until a.length()).mapNotNull{i->a.optJSONObject(i)?.let{x->CustomerRecord(x.optString("id"),x.optString("name"),x.optString("phone"),x.optString("email"),x.optString("notes"))}}
+    }
+    suspend fun createCustomer(w:BusinessWorkspace,name:String,phone:String,email:String,notes:String)=withContext(Dispatchers.IO){
+        val t=prefs.getString("access_token",null)?:throw IOException("Please sign in again.")
+        insert("/rest/v1/customers",JSONObject().put("business_id",w.id).put("name",name).put("phone",phone).put("email",email).put("notes",notes),t)
+    }
+    suspend fun loadDebts(w:BusinessWorkspace):List<DebtRow> = withContext(Dispatchers.IO){
+        val t=prefs.getString("access_token",null)?:throw IOException("Please sign in again.")
+        val a=JSONArray(get("/rest/v1/customer_debts?select=id,original_amount,balance,due_date,status,customers(name)&business_id=eq."+w.id+"&status=in.(open,partially_paid)&order=created_at.desc",t))
+        (0 until a.length()).mapNotNull{i->a.optJSONObject(i)?.let{x->DebtRow(x.optString("id"),x.optJSONObject("customers")?.optString("name").orEmpty(),x.optDouble("original_amount"),x.optDouble("balance"),x.optString("due_date"),x.optString("status"))}}
+    }
+    suspend fun recordDebtPayment(w:BusinessWorkspace,id:String,amount:Double,method:String,note:String)=withContext(Dispatchers.IO){
+        val t=prefs.getString("access_token",null)?:throw IOException("Please sign in again.")
+        post("/rest/v1/rpc/record_debt_payment",JSONObject().put("p_business_id",w.id).put("p_debt_id",id).put("p_amount",amount).put("p_payment_method",method).put("p_note",note),t)
+    }
+    suspend fun loadExpenses(w:BusinessWorkspace):List<ExpenseRecord> = withContext(Dispatchers.IO){
+        val t=prefs.getString("access_token",null)?:throw IOException("Please sign in again.")
+        val a=JSONArray(get("/rest/v1/expenses?select=id,category,description,amount,payment_method,expense_date&business_id=eq."+w.id+"&order=expense_date.desc&limit=250",t))
+        (0 until a.length()).mapNotNull{i->a.optJSONObject(i)?.let{x->ExpenseRecord(x.optString("id"),x.optString("category"),x.optString("description"),x.optDouble("amount"),x.optString("payment_method"),x.optString("expense_date"))}}
+    }
+    suspend fun createExpense(w:BusinessWorkspace,category:String,description:String,amount:Double,method:String,date:String)=withContext(Dispatchers.IO){
+        val t=prefs.getString("access_token",null)?:throw IOException("Please sign in again.")
+        val body=JSONObject().put("business_id",w.id).put("category",category).put("description",description).put("amount",amount).put("payment_method",method).put("expense_date",date)
+        prefs.getString("user_id",null)?.let{body.put("recorded_by",it)}
+        insert("/rest/v1/expenses",body,t)
+    }
+    suspend fun loadActivity(w:BusinessWorkspace):List<ActivityRecord> = withContext(Dispatchers.IO){
+        val t=prefs.getString("access_token",null)?:throw IOException("Please sign in again.")
+        val a=JSONArray(get("/rest/v1/business_activity_logs?select=id,actor_id,action,entity_type,details,created_at&business_id=eq."+w.id+"&order=created_at.desc&limit=200",t))
+        (0 until a.length()).mapNotNull{i->a.optJSONObject(i)?.let{x->ActivityRecord(x.optString("id"),x.optString("actor_id"),x.optString("action"),x.optString("entity_type"),x.optJSONObject("details")?.toString().orEmpty(),x.optString("created_at"))}}
+    }
+    suspend fun loadMembers(w:BusinessWorkspace):List<MemberRecord> = withContext(Dispatchers.IO){
+        val t=prefs.getString("access_token",null)?:throw IOException("Please sign in again.")
+        val a=JSONArray(get("/rest/v1/business_members?select=id,user_id,role,created_at&business_id=eq."+w.id+"&order=created_at.asc",t))
+        (0 until a.length()).mapNotNull{i->a.optJSONObject(i)?.let{x->MemberRecord(x.optString("id"),x.optString("user_id"),x.optString("role"),x.optString("created_at"))}}
+    }
+    suspend fun loadBusinessSettings(w:BusinessWorkspace):JSONObject=withContext(Dispatchers.IO){
+        val t=prefs.getString("access_token",null)?:throw IOException("Please sign in again.")
+        JSONArray(get("/rest/v1/businesses?select=phone,email,address,receipt_footer,receipt_show_phone,receipt_show_address,receipt_show_email&id=eq."+w.id+"&limit=1",t)).optJSONObject(0)?:JSONObject()
+    }
+    suspend fun updateBusinessSettings(w:BusinessWorkspace,phone:String,email:String,address:String,footer:String,sp:Boolean,sa:Boolean,se:Boolean)=withContext(Dispatchers.IO){
+        val t=prefs.getString("access_token",null)?:throw IOException("Please sign in again.")
+        val body=JSONObject().put("phone",phone).put("email",email).put("address",address).put("receipt_footer",footer).put("receipt_show_phone",sp).put("receipt_show_address",sa).put("receipt_show_email",se)
+        val req=Request.Builder().url(baseUrl+"/rest/v1/businesses?id=eq."+w.id).header("apikey",apiKey).header("Authorization","Bearer "+t).header("Content-Type","application/json").patch(body.toString().toRequestBody("application/json".toMediaType())).build()
+        execute(req)
+    }
+    private fun insert(path:String,json:JSONObject,token:String):String{
+        val req=Request.Builder().url(baseUrl+path).header("apikey",apiKey).header("Authorization","Bearer "+token).header("Content-Type","application/json").header("Prefer","return=minimal").post(json.toString().toRequestBody("application/json".toMediaType())).build()
+        return execute(req)
     }
 
     private fun post(path: String, json: JSONObject, token: String): String {

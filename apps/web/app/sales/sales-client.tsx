@@ -10,7 +10,7 @@ type Customer = { id:string; name:string; phone:string|null };
 type Sale = { id:string; receipt_number:string; status:string; payment_method:string; subtotal:number|string; discount:number|string; total:number|string; amount_paid:number|string; sold_at:string; customers:{name:string}|{name:string}[]|null; sale_items:{item_name:string;quantity:number|string;line_total:number|string}[] };
 type CartLine = { product:Product; quantity:number };
 type BusinessProfile = { phone:string|null; address:string|null; logoUrl:string|null; receiptFooter:string|null; showPhone:boolean; showAddress:boolean };
-type Receipt = { receipt_number:string; subtotal:number; discount:number; total:number; amount_paid:number; balance:number; items:{name:string;quantity:number;unitPrice:number;lineTotal:number}[]; customerName:string; soldAt:string; paymentMethod:string };
+type Receipt = { receipt_number:string; subtotal:number; discount:number; total:number; amount_paid:number; balance:number; items:{name:string;quantity:number;unitPrice:number;lineTotal:number}[]; soldAt:string; paymentMethod:string };
 type Props = { businessId:string; businessName:string; currencyCode:string; businessProfile:BusinessProfile; role:string; initialProducts:Product[]; customers:Customer[]; initialSales:Sale[] };
 const money=(n:number|string,currency:string)=>new Intl.NumberFormat("en-NG",{style:"currency",currency,maximumFractionDigits:2}).format(Number(n||0));
 const customerName=(s:Sale)=>Array.isArray(s.customers)?s.customers[0]?.name:s.customers?.name;
@@ -45,7 +45,7 @@ export default function SalesClient({businessId,businessName,currencyCode,busine
   const {data,error:saveError}=await supabase.rpc("complete_sale",{p_business_id:businessId,p_items:cart.map(x=>({product_id:x.product.id,quantity:x.quantity})),p_payment_method:payment,p_amount_paid:payment==="credit"?amountPaid:null,p_discount:Number(discount),p_customer_id:customerId||null,p_notes:notes});
   if(saveError){setError(saveError.message)}else{
    const saved=data as {receipt_number:string;subtotal:number;discount:number;total:number;amount_paid:number;balance:number};
-   setReceipt({...saved,items:cart.map(line=>({name:line.product.name,quantity:line.quantity,unitPrice:Number(line.product.selling_price),lineTotal:Number(line.product.selling_price)*line.quantity})),customerName:customers.find(c=>c.id===customerId)?.name||"No customer selected",soldAt:new Date().toISOString(),paymentMethod:payment});
+   setReceipt({...saved,items:cart.map(line=>({name:line.product.name,quantity:line.quantity,unitPrice:Number(line.product.selling_price),lineTotal:Number(line.product.selling_price)*line.quantity})),soldAt:new Date().toISOString(),paymentMethod:payment});
    setCart([]);setDiscount("0");setPaid("");setNotes("");localStorage.removeItem("bizmanager-sale-draft-"+businessId);router.refresh();
   }
   setBusy(false);
@@ -61,11 +61,12 @@ export default function SalesClient({businessId,businessName,currencyCode,busine
      {businessProfile.logoUrl&&<img src={businessProfile.logoUrl} alt="" className="receipt-logo"/>}
      <div className="receipt-business-details">
       <h2>{businessName}</h2>
-      {businessProfile.showAddress&&businessProfile.address&&<p><strong>Address:</strong> {businessProfile.address}</p>}
-      {businessProfile.showPhone&&businessProfile.phone&&<p><strong>Phone:</strong> {businessProfile.phone}</p>}
      </div>
     </div>
-    <div className="receipt-meta"><b>SALES RECEIPT</b><span>{receipt.receipt_number}</span><span>{new Date(receipt.soldAt).toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short"})}</span><span>Payment: {receipt.paymentMethod}</span></div>
+    <div className="receipt-meta"><b>SALES RECEIPT</b>
+     {businessProfile.showAddress&&businessProfile.address&&<span><strong>Address:</strong> {businessProfile.address}</span>}
+     {businessProfile.showPhone&&businessProfile.phone&&<span><strong>Phone:</strong> {businessProfile.phone}</span>}
+     <span>{receipt.receipt_number}</span><span>{new Date(receipt.soldAt).toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short"})}</span><span>Payment: {receipt.paymentMethod}</span></div>
     <table className="receipt-items"><thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead><tbody>{receipt.items.map((item,index)=><tr key={index}><td>{item.name}</td><td>{item.quantity}</td><td>{money(item.unitPrice,currencyCode)}</td><td>{money(item.lineTotal,currencyCode)}</td></tr>)}</tbody></table>
     <div className="receipt-totals"><div><span>Subtotal</span><b>{money(receipt.subtotal,currencyCode)}</b></div><div><span>Discount</span><b>−{money(receipt.discount,currencyCode)}</b></div><div className="receipt-grand"><span>Total</span><strong>{money(receipt.total,currencyCode)}</strong></div><div><span>Amount paid</span><b>{money(receipt.amount_paid,currencyCode)}</b></div>{receipt.balance>0&&<div><span>Balance due</span><b>{money(receipt.balance,currencyCode)}</b></div>}</div>
     <p className="receipt-thanks">{businessProfile.receiptFooter||"Thank you for your business!"}</p>

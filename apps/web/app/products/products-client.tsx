@@ -195,7 +195,7 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
           {filtered.length === 0 && <tr><td colSpan={canManage ? 6 : 5} className="empty-products">{products.length ? "No products match your search." : "No products yet. Add your first product to start tracking inventory."}</td></tr>}</tbody>
         </table></div>
       </section>
-      <p className="inventory-footnote">Stock changes are saved to your business workspace. Negative stock is blocked.</p>
+      <p className="inventory-footnote">Stock changes are saved to your business workspace. Negative stock is blocked.</p><p className="inventory-footnote">Exchange rates by <a href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer">Exchange Rate API</a>.</p>
     </section>
   </main>;
 }

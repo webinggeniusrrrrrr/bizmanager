@@ -351,3 +351,22 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .product-image-preview{display:flex;align-items:center;gap:12px;margin:8px 0 14px}
 .product-image-preview img{width:88px;height:88px;object-fit:cover;border-radius:12px;border:1px solid #dce5df}
 .product-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* Product performance analysis */
+.analysis-filter-grid{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+.analysis-filter-grid label{display:grid;gap:6px;font-size:10px;font-weight:700;color:#536158}
+.analysis-filter-grid input,.analysis-filter-grid select{width:100%;border:1px solid #dfe8e1;border-radius:8px;padding:11px;background:#fff;color:var(--ink);font:inherit;font-size:12px}
+.analysis-product-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0}
+.analysis-product-heading h2{font:800 18px Manrope,sans-serif;margin:0}
+.analysis-product-heading p{font-size:10px;color:var(--muted);margin:5px 0 0}
+.analysis-chart{display:grid;gap:12px;margin:8px 0 20px}
+.analysis-bar-row{display:grid;grid-template-columns:70px minmax(50px,1fr) minmax(85px,auto) 65px;align-items:center;gap:10px;font-size:10px}
+.analysis-bar-row>span,.analysis-bar-row small{color:var(--muted)}
+.analysis-bar-row>b{text-align:right;font-size:10px}
+.analysis-bar-track{height:10px;border-radius:99px;background:#edf2ee;overflow:hidden}
+.analysis-bar-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#087a50,#4dbb83)}
+.analysis-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.analysis-summary-grid>div{display:grid;gap:7px;padding:14px;background:#f7faf8;border:1px solid #e5eee7;border-radius:9px}
+.analysis-summary-grid span{font-size:10px;color:var(--muted)}
+.analysis-summary-grid b{font:800 14px Manrope,sans-serif;color:var(--ink)}
+@media(max-width:650px){.analysis-filter-grid{grid-template-columns:1fr}.analysis-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.analysis-bar-row{grid-template-columns:55px minmax(35px,1fr) auto}.analysis-bar-row small{display:none}}

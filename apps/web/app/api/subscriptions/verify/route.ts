@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { createSubscriptionAdmin, isPaidPlan, PLAN_PRICES } from "@/lib/subscription-admin";
+import { createSubscriptionAdmin, PLAN_PRICES } from "@/lib/subscription-admin";
 
 export const runtime = "nodejs";
 
@@ -39,22 +39,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Paystack has not confirmed a matching successful payment." }, { status: 402 });
     }
 
-    const planCode = transaction.metadata?.plan_code;
-    if (!isPaidPlan(planCode) || PLAN_PRICES[planCode] !== Number(payment.amount_kobo) ||
+    if (transaction.metadata?.plan_code !== "business_plus" ||
+        Number(payment.amount_kobo) !== PLAN_PRICES.business_plus ||
         transaction.metadata?.business_id !== member.business_id ||
         transaction.metadata?.subscription_id !== payment.subscription_id) {
-      return NextResponse.json({ error: "Payment details do not match the selected subscription." }, { status: 400 });
+      return NextResponse.json({ error: "Payment details do not match the BizManager subscription." }, { status: 400 });
     }
 
     const { error: applyError } = await admin.rpc("apply_verified_subscription_payment", {
       p_payment_id: payment.id,
-      p_plan_code: planCode,
+      p_plan_code: "business_plus",
       p_paid_at: transaction.paid_at || new Date().toISOString()
     });
     if (applyError) return NextResponse.json({ error: "Payment was verified but subscription activation failed. Contact support before paying again." }, { status: 500 });
 
-
-    return NextResponse.json({ success: true, message: "Payment verified. Your " + (planCode === "professional" ? "Professional" : "Business Plus") + " plan is active for 30 days." });
+    return NextResponse.json({ success: true, message: "Payment verified. Your BizManager subscription is active for 30 days." });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Payment verification failed." }, { status: 500 });
   }

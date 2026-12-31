@@ -22,7 +22,8 @@ export default function InvoicesClient({businessId,businessName,currencyCode,exc
  const [customerId,setCustomerId]=useState(""); const [customerName,setCustomerName]=useState(""); const [customerEmail,setCustomerEmail]=useState(""); const [customerPhone,setCustomerPhone]=useState(""); const [customerAddress,setCustomerAddress]=useState("");
  const [issueDate,setIssueDate]=useState(today()); const [dueDate,setDueDate]=useState(""); const [discount,setDiscount]=useState("0"); const [notes,setNotes]=useState(""); const [initialStatus,setInitialStatus]=useState("sent");
  const [paymentInput,setPaymentInput]=useState(""); const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [query,setQuery]=useState(""); const [statusFilter,setStatusFilter]=useState("all");
- const subtotal=lines.reduce((sum,line)=>sum+Math.max(0,Number(line.quantity)||0)*Math.max(0,Number(line.unitPrice)||0),0);
+ const validLines=lines.filter(line=>line.name.trim()&&Number(line.quantity)>0&&Number(line.unitPrice)>=0);
+ const subtotal=validLines.reduce((sum,line)=>sum+Math.max(0,Number(line.quantity)||0)*Math.max(0,Number(line.unitPrice)||0),0);
  const discountValue=Math.min(subtotal,Math.max(0,Number(discount)||0)); const total=Math.max(0,subtotal-discountValue);
  const filtered=invoices.filter(inv=>(statusFilter==="all"||(statusFilter==="overdue"?(inv.status!=="paid"&&!!inv.due_date&&inv.due_date<today()&&Number(inv.total)>Number(inv.amount_paid)):inv.status===statusFilter))&&[inv.invoice_number,inv.customer_name].join(" ").toLowerCase().includes(query.toLowerCase()));
  function updateLine(key:number,patch:Partial<DraftLine>){setLines(old=>old.map(line=>line.key===key?{...line,...patch}:line))}
@@ -31,7 +32,7 @@ export default function InvoicesClient({businessId,businessName,currencyCode,exc
  async function saveInvoice(e:React.FormEvent<HTMLFormElement>){
   e.preventDefault();setError("");
   if(!customerName.trim()){setError("Enter the customer's name.");return}
-  const valid=lines.filter(line=>line.name.trim()&&Number(line.quantity)>0&&Number(line.unitPrice)>=0);
+  const valid=validLines;
   if(!valid.length){setError("Add at least one valid invoice item.");return}
   if(discountValue>subtotal){setError("Discount cannot be greater than the subtotal.");return}
   if(dueDate&&dueDate<issueDate){setError("Due date cannot be earlier than the issue date.");return}
@@ -41,6 +42,12 @@ export default function InvoicesClient({businessId,businessName,currencyCode,exc
   const {data,error:saveError}=await supabase.from("invoices").insert({business_id:businessId,customer_id:customerId||null,customer_name:customerName.trim(),customer_email:customerEmail.trim()||null,customer_phone:customerPhone.trim()||null,customer_address:customerAddress.trim()||null,issue_date:issueDate,due_date:dueDate||null,status:initialStatus,items,subtotal:baseSubtotal,discount:baseDiscount,total:baseTotal,amount_paid:0,notes:notes.trim()||null,created_by:userId}).select("*").single();
   if(saveError){setError("Invoice could not be saved: "+saveError.message);setBusy(false);return}
   setInvoices(old=>[data as Invoice,...old]);setSelected(data as Invoice);resetForm();router.refresh();setBusy(false);
+ }
+ async function markAsSent(invoice:Invoice){
+  setBusy(true);setError("");
+  const {data,error:saveError}=await supabase.from("invoices").update({status:"sent",updated_at:new Date().toISOString()}).eq("id",invoice.id).select("*").single();
+  if(saveError){setError("Invoice status could not be updated: "+saveError.message)}else{const updated=data as Invoice;setInvoices(old=>old.map(item=>item.id===updated.id?updated:item));setSelected(updated)}
+  setBusy(false);
  }
  async function recordPayment(invoice:Invoice){
   const entered=Number(paymentInput);const nextPaid=Number(invoice.amount_paid)+entered/exchangeRate;
@@ -91,7 +98,7 @@ export default function InvoicesClient({businessId,businessName,currencyCode,exc
     <div className="invoice-filters"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search invoice number or customer…"/><select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="all">All statuses</option><option value="draft">Draft</option><option value="sent">Sent</option><option value="partially_paid">Partially paid</option><option value="paid">Paid</option><option value="overdue">Overdue</option></select></div>
     <div className="product-table-wrap"><table className="product-table"><thead><tr><th>INVOICE</th><th>CUSTOMER</th><th>ISSUED</th><th>DUE DATE</th><th>TOTAL</th><th>OUTSTANDING</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>{filtered.map(inv=><tr key={inv.id}><td><b>{inv.invoice_number}</b></td><td>{inv.customer_name}</td><td>{new Date(inv.issue_date+"T00:00:00").toLocaleDateString("en-NG")}</td><td>{inv.due_date?new Date(inv.due_date+"T00:00:00").toLocaleDateString("en-NG"):"—"}</td><td><b>{display(inv.total)}</b></td><td>{display(Math.max(0,Number(inv.total)-Number(inv.amount_paid)))}</td><td><span className={"invoice-status-badge "+invoiceStatus(inv)}>{invoiceStatus(inv).replace("_"," ")}</span></td><td><button className="table-action" type="button" onClick={()=>{setSelected(inv);setShowForm(false);setError("")}}>View</button><button className="table-action" type="button" onClick={()=>{setSelected(inv);setTimeout(()=>window.print(),50)}}>Print</button></td></tr>)}{!filtered.length&&<tr><td colSpan={8} className="empty-products">No invoices found. Create your first invoice above.</td></tr>}</tbody></table></div>
    </section>
-   {selected&&<section className="inventory-card invoice-detail-card"><div className="inventory-card-heading"><div><h2>{selected.invoice_number}</h2><p>Invoice details and payment tracking</p></div><div className="invoice-detail-actions"><button className="secondary-button" onClick={printInvoice}>Print / Save PDF</button><button className="table-action" onClick={()=>setSelected(null)}>Close</button></div></div>
+   {selected&&<section className="inventory-card invoice-detail-card"><div className="inventory-card-heading"><div><h2>{selected.invoice_number}</h2><p>Invoice details and payment tracking</p></div><div className="invoice-detail-actions">{selected.status==="draft"&&<button className="secondary-button" disabled={busy} onClick={()=>void markAsSent(selected)}>Mark as sent</button>}<button className="secondary-button" onClick={printInvoice}>Print / Save PDF</button><button className="table-action" onClick={()=>setSelected(null)}>Close</button></div></div>
     <div className="invoice-preview" id="invoice-print-area">
      <div className="invoice-preview-head">{businessProfile.logoUrl&&<img src={businessProfile.logoUrl} alt="" className="invoice-logo"/>}<div><h2>{businessName}</h2>{businessProfile.address&&<p>{businessProfile.address}</p>}{businessProfile.phone&&<p>{businessProfile.phone}</p>}</div><div className="invoice-preview-number"><span>INVOICE</span><strong>{selected.invoice_number}</strong><small>{selected.status.toUpperCase().replace("_"," ")}</small></div></div>
      <div className="invoice-preview-meta"><div><small>BILL TO</small><b>{selected.customer_name}</b>{selected.customer_address&&<span>{selected.customer_address}</span>}{selected.customer_email&&<span>{selected.customer_email}</span>}{selected.customer_phone&&<span>{selected.customer_phone}</span>}</div><div><small>ISSUE DATE</small><b>{new Date(selected.issue_date+"T00:00:00").toLocaleDateString("en-NG")}</b><small>DUE DATE</small><b>{selected.due_date?new Date(selected.due_date+"T00:00:00").toLocaleDateString("en-NG"):"Upon receipt"}</b></div></div>

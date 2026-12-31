@@ -37,7 +37,7 @@ export default async function DashboardPage() {
 
   const [salesResult, productsResult, customersResult, debtsResult, expensesResult, todaySalesResult, todayExpensesResult] = await Promise.all([
     supabase.from("sales").select("id, receipt_number, total, status, sold_at, payment_method").eq("business_id", businessId).order("sold_at", { ascending: false }).limit(8),
-    supabase.from("products").select("id, name, stock_quantity, low_stock_threshold, is_active").eq("business_id", businessId).eq("is_active", true),
+    supabase.from("products").select("id, name, is_active").eq("business_id", businessId).eq("is_active", true),
     supabase.from("customers").select("id", { count: "exact", head: true }).eq("business_id", businessId),
     supabase.from("customer_debts").select("balance").eq("business_id", businessId).in("status", ["open", "partially_paid"]),
     canViewExpenses
@@ -61,7 +61,6 @@ export default async function DashboardPage() {
   const todayExpensesTotal = (todayExpensesResult.data || []).reduce((sum,expense)=>sum+Number(expense.amount||0),0);
   const outstanding = (debtsResult.data || []).reduce((sum, debt) => sum + Number(debt.balance || 0), 0);
   const products = productsResult.data || [];
-  const lowStock = products.filter((product) => Number(product.stock_quantity) <= Number(product.low_stock_threshold));
   const money = (amount: number) => new Intl.NumberFormat("en-NG", {
     style: "currency", currency: business.currency_code || "NGN", maximumFractionDigits: 2
   }).format(amount * exchangeRate);
@@ -94,7 +93,7 @@ export default async function DashboardPage() {
         <article className="dashboard-metric dashboard-metric-primary"><span>Sales this month</span><strong>{money(salesTotal)}</strong><small>{monthSales.length} completed {monthSales.length === 1 ? "sale" : "sales"}</small><span className="dashboard-metric-icon">↗</span></article>
         {canViewExpenses && <article className="dashboard-metric"><span>Expenses this month</span><strong>{money(expensesTotal)}</strong><small>Recorded operating costs</small><span className="dashboard-metric-icon">−</span></article>}
         <article className="dashboard-metric"><span>Outstanding debts</span><strong>{money(outstanding)}</strong><small>Unpaid customer balances</small><span className="dashboard-metric-icon">◷</span></article>
-        <article className="dashboard-metric"><span>Products in stock</span><strong>{products.length}</strong><small>{lowStock.length} need restocking</small><span className="dashboard-metric-icon">▦</span></article>
+        <article className="dashboard-metric"><span>Products</span><strong>{products.length}</strong><small>Active products</small><span className="dashboard-metric-icon">▦</span></article>
       </div>
 
       <div className="dashboard-main-grid">
@@ -106,18 +105,13 @@ export default async function DashboardPage() {
           </div>)}</div> : <div className="dashboard-empty"><span>▤</span><b>No sales recorded yet</b><p>Your latest sales will appear here.</p><Link href="/sales" className="primary-button">Record a sale</Link></div>}
         </section>
 
-        <section className="dashboard-panel dashboard-stock-panel">
-          <div className="dashboard-panel-heading"><div><h2>Stock watch</h2><p>Products at or below their alert level</p></div><Link href="/products">Inventory <span>→</span></Link></div>
-          {lowStock.length ? <div className="dashboard-stock-list">{lowStock.slice(0, 5).map((product) => <div className="dashboard-stock-row" key={product.id}><span className="dashboard-stock-dot" /><div><b>{product.name}</b><small>Restock threshold: {product.low_stock_threshold}</small></div><strong>{product.stock_quantity} left</strong></div>)}</div> : <div className="dashboard-stock-clear"><span>✓</span><b>Stock levels look good</b><p>No active products are currently below their stock alert level.</p></div>}
-          {lowStock.length > 5 && <p className="dashboard-more-stock">And {lowStock.length - 5} more products need attention.</p>}
-        </section>
       </div>
 
       <section className="dashboard-quick-actions">
         <div><p className="eyebrow">SHORTCUTS</p><h2>Quick actions</h2><p>Get common tasks done without searching through the menu.</p></div>
         <div className="dashboard-action-grid">
           <Link href="/sales"><span>＋</span><b>New sale</b><small>Checkout a customer</small></Link>
-          <Link href="/products"><span>▦</span><b>Add product</b><small>Update your inventory</small></Link>
+          <Link href="/products"><span>▦</span><b>Add product</b><small>Manage your products</small></Link>
           <Link href="/customers"><span>♙</span><b>Add customer</b><small>Manage customer records</small></Link>
           {canViewExpenses && <Link href="/expenses"><span>−</span><b>Record expense</b><small>Log a business cost</small></Link>}
           <Link href="/reports"><span>▥</span><b>View reports</b><small>Review performance</small></Link>

@@ -17,7 +17,7 @@ export default function SetupPage() {
     finally{setBusy(false);}
   }
   return <main className="auth-shell"><section className="auth-card">
-    <div className="auth-brand"><span className="brand-mark">B</span><span>BizManager<small>BUSINESS SETUP</small></span></div>
+    <div className="auth-brand"><img className="brand-logo" src="/bizmanager-logo.png" alt="BizManager logo" width="40" height="40" /><span>BizManager<small>BUSINESS SETUP</small></span></div>
     <p className="eyebrow">LET'S GET STARTED</p><h1>Set up your business</h1><p className="muted">Add your business details. You can update them later.</p>
     <form className="auth-form" onSubmit={submit}>
       <label htmlFor="business-name">Business name</label><input id="business-name" required maxLength={120} value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Sunrise Stores"/>

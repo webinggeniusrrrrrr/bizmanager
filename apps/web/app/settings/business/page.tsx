@@ -75,6 +75,9 @@ export default async function BusinessSettingsPage({ searchParams }: { searchPar
     revalidatePath("/settings/business");
     revalidatePath("/products");
     revalidatePath("/sales");
+    revalidatePath("/expenses");
+    revalidatePath("/customers");
+    revalidatePath("/reports");
     redirect("/settings/business?saved=1");
   }
 

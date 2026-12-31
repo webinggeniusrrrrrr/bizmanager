@@ -42,8 +42,11 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
     const start = async () => {
       try {
         const browser = window as unknown as {
-          BarcodeDetector?: new (options?: { formats: string[] }) => {
-            detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
+          BarcodeDetector?: {
+            new (options?: { formats: string[] }): {
+              detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
+            };
+            getSupportedFormats?: () => Promise<string[]>;
           };
         };
         if (!browser.BarcodeDetector) throw new Error("Barcode scanning is not supported by this browser. You can still type the SKU.");
@@ -54,18 +57,33 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
         if (!video) throw new Error("Camera preview could not be started.");
         video.srcObject = stream;
         await video.play();
-        const detector = new browser.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code"] });
+        // Request common retail, logistics and 2D formats supported by this browser.
+        const supported = typeof browser.BarcodeDetector.getSupportedFormats === "function"
+          ? await browser.BarcodeDetector.getSupportedFormats()
+          : ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "code_93", "codabar", "itf", "qr_code"];
+        const preferredFormats = [
+          "ean_13", "ean_8", "upc_a", "upc_e",
+          "code_128", "code_39", "code_93", "codabar", "itf",
+          "qr_code", "data_matrix", "pdf417", "aztec",
+        ];
+        const formats = preferredFormats.filter((format) => supported.includes(format));
+        if (!formats.length) throw new Error("This browser does not support a compatible barcode format. Try Chrome on Android or enter the code manually.");
+        const detector = new browser.BarcodeDetector({ formats });
+        let detecting = false;
         timer = window.setInterval(async () => {
+          if (detecting || stopped) return;
+          detecting = true;
           try {
             const results = await detector.detect(video);
-            const value = results[0]?.rawValue?.trim();
+            const value = results.find((item) => item.rawValue?.trim())?.rawValue?.trim();
             if (value) {
               setForm((current) => ({ ...current, sku: value }));
-              setScanMessage("Barcode captured. SKU has been filled in.");
+              setScanMessage("Barcode captured successfully. The detected code has been added as the SKU.");
               setScanningSku(false);
             }
           } catch { /* Ignore frames that cannot be decoded. */ }
-        }, 400);
+          finally { detecting = false; }
+        }, 300);
       } catch (err) {
         setScanMessage(err instanceof Error ? err.message : "Unable to start the barcode scanner.");
         setScanningSku(false);

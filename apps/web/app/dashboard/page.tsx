@@ -37,7 +37,11 @@ export default async function DashboardPage() {
     supabase.from("customer_debts").select("balance").eq("business_id", businessId).in("status", ["open", "partially_paid"]),
     canViewExpenses
       ? supabase.from("expenses").select("amount").eq("business_id", businessId).gte("expense_date", monthStart)
-      : Promise.resolve({ data: [], error: null })
+      : Promise.resolve({ data: [], error: null }),
+    supabase.from("sales").select("total,status").eq("business_id",businessId).gte("sold_at",todayStart),
+    canViewExpenses
+      ? supabase.from("expenses").select("amount").eq("business_id",businessId).eq("expense_date",today)
+      : Promise.resolve({data:[],error:null})
   ]);
   if (salesResult.error || productsResult.error || customersResult.error || debtsResult.error || expensesResult.error || todaySalesResult.error || todayExpensesResult.error) {
     throw new Error("Dashboard information could not be loaded.");

@@ -16,6 +16,24 @@ export default function ProductAnalysisClient({businessName,currencyCode,exchang
  const product=products.find(p=>p.id===productId);
  const saleDates=useMemo(()=>new Map(sales.map(s=>[s.id,s])),[sales]);
  const rows=useMemo(()=>items.filter(i=>i.product_id===productId).map(i=>({item:i,sale:saleDates.get(i.sale_id)})).filter(x=>x.sale&&x.sale.status==="completed"&&x.sale.sold_at.slice(0,7)===month).sort((a,b)=>a.sale!.sold_at.localeCompare(b.sale!.sold_at)),[items,productId,month,saleDates]);
+ const periodRows=useMemo(()=>items.map(item=>({item,sale:saleDates.get(item.sale_id)})).filter(x=>x.sale&&x.sale.status==="completed"&&x.sale.sold_at.slice(0,7)===month&&x.item.product_id),[items,month,saleDates]);
+ const productRankings=useMemo(()=>{
+  const productNames=new Map(products.map(p=>[p.id,p.name]));
+  const rank=(totals:Map<string,number>)=>[...totals.entries()].map(([id,quantity])=>({id,name:productNames.get(id)||"Unknown product",quantity})).sort((a,b)=>b.quantity-a.quantity||a.name.localeCompare(b.name));
+  const byDay=new Map<string,Map<string,number>>();
+  const byMonth=new Map<string,number>();
+  for(const {item,sale} of periodRows){
+   const id=item.product_id!;
+   const day=sale!.sold_at.slice(0,10);
+   const dayTotals=byDay.get(day)||new Map<string,number>();
+   dayTotals.set(id,(dayTotals.get(id)||0)+Number(item.quantity||0));
+   byDay.set(day,dayTotals);
+   byMonth.set(id,(byMonth.get(id)||0)+Number(item.quantity||0));
+  }
+  return {daily:[...byDay.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([date,totals])=>({date,ranked:rank(totals)})),monthly:rank(byMonth)};
+ },[periodRows,products]);
+ const formatRank=(entry:{name:string;quantity:number}|undefined)=>entry?entry.name+" · "+entry.quantity.toLocaleString("en-NG")+" sold":"—";
+
  const daily=useMemo(()=>{
   const map=new Map<string,{revenue:number;cost:number;sales:number}>();
   for(const row of rows){const key=row.sale!.sold_at.slice(0,10);const v=map.get(key)||{revenue:0,cost:0,sales:0};v.revenue+=Number(row.item.line_total);v.cost+=Number(row.item.quantity)*Number(row.item.unit_cost);v.sales+=1;map.set(key,v)}
@@ -37,6 +55,10 @@ export default function ProductAnalysisClient({businessName,currencyCode,exchang
      {daily.length?<><div className="analysis-chart">{daily.map(d=><div className="analysis-bar-row" key={d.date}><span>{new Date(d.date+"T12:00:00").toLocaleDateString("en-NG",{day:"numeric",month:"short"})}</span><div className="analysis-bar-track"><i style={{width:(d.revenue/maxRevenue*100)+"%"}}/></div><b>{fmt(d.revenue)}</b><small>{d.sales} sale entries</small></div>)}</div>
       <div className="product-table-wrap"><table className="product-table"><thead><tr><th>DATE</th><th>REVENUE</th><th>EST. PROFIT</th><th>LINE ENTRIES</th></tr></thead><tbody>{daily.map(d=><tr key={d.date}><td>{new Date(d.date+"T12:00:00").toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"numeric"})}</td><td>{fmt(d.revenue)}</td><td>{fmt(d.revenue-d.cost)}</td><td>{d.sales}</td></tr>)}</tbody></table></div>
      </>:<p className="empty-products">No completed sales for this product in the selected month.</p>}
+    </section>
+    <section className="inventory-card"><div className="inventory-card-heading"><div><h2>Best-selling and least-selling products</h2><p>Ranked by total quantity sold in completed sales · {month}</p></div></div>
+     <div className="analysis-summary-grid"><div><span>Most sold this month</span><b>{formatRank(productRankings.monthly[0])}</b></div><div><span>Least sold this month</span><b>{formatRank(productRankings.monthly[productRankings.monthly.length-1])}</b></div></div>
+     {productRankings.daily.length?<div className="product-table-wrap"><table className="product-table"><thead><tr><th>DAY</th><th>MOST SOLD</th><th>LEAST SOLD</th></tr></thead><tbody>{productRankings.daily.map(day=><tr key={day.date}><td>{new Date(day.date+"T12:00:00").toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"numeric"})}</td><td>{formatRank(day.ranked[0])}</td><td>{formatRank(day.ranked[day.ranked.length-1])}</td></tr>)}</tbody></table></div>:<p className="empty-products">No completed product sales in this month.</p>}
     </section>
     <section className="inventory-card"><div className="inventory-card-heading"><div><h2>Monthly summary</h2><p>Performance overview for {new Date(month+"-01T12:00:00").toLocaleDateString("en-NG",{month:"long",year:"numeric"})}</p></div></div><div className="analysis-summary-grid"><div><span>Days with sales</span><b>{daily.length} / {daysInMonth}</b></div><div><span>Average daily revenue</span><b>{fmt(daily.length?totals.revenue/daily.length:0)}</b></div><div><span>Cost of goods sold</span><b>{fmt(totals.cost)}</b></div></div></section>
    </>}

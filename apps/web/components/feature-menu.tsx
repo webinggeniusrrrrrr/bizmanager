@@ -15,6 +15,7 @@ const items = [
   { href: "/reports", icon: "↗", label: "Financial reports", detail: "Sales, costs and profit" },
   { href: "/product-analysis", icon: "◫", label: "Product analysis", detail: "Daily and monthly product performance" },
   { href: "/staff", icon: "♧", label: "Staff management", detail: "Team roles and invitations" },
+  { href: "/subscription", icon: "₦", label: "Subscription & billing", detail: "Plans, payments and renewals" },
   { href: "/activity", icon: "◷", label: "Staff activity history", detail: "Track important workspace changes" },
   { href: "/settings/business", icon: "⚙", label: "Business settings", detail: "Profile and receipt preferences" },
 ];

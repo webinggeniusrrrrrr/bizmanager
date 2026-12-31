@@ -24,6 +24,13 @@ data class BusinessWorkspace(
 
 data class AuthResult(val message: String, val needsConfirmation: Boolean = false)
 
+data class DashboardSnapshot(
+    val todaySales: Double, val todayCount: Int, val monthSales: Double, val monthCount: Int,
+    val todayExpenses: Double, val monthExpenses: Double, val debts: Double,
+    val productCount: Int, val lowStock: List<Pair<String, Double>>, val recent: List<Triple<String, Double, String>>
+)
+
+
 class AuthRepository(context: Context) {
     private val baseUrl = BuildConfig.SUPABASE_URL
     private val apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
@@ -93,6 +100,39 @@ class AuthRepository(context: Context) {
             currencyCode = business.optString("currency_code", "NGN"),
             role = membership.optString("role", "staff")
         )
+    }
+
+
+    suspend fun loadDashboard(workspace: BusinessWorkspace): DashboardSnapshot = withContext(Dispatchers.IO) {
+        val token = prefs.getString("access_token", null) ?: throw IOException("Please sign in again.")
+        val zone = java.time.ZoneId.of("Africa/Lagos")
+        val today = java.time.LocalDate.now(zone)
+        val month = today.withDayOfMonth(1)
+        val start = month.atStartOfDay(zone).toInstant().toString()
+        val dayStart = today.atStartOfDay(zone).toInstant().toString()
+        val nextDay = today.plusDays(1).atStartOfDay(zone).toInstant().toString()
+        val id = workspace.id
+        fun rows(path: String) = JSONArray(get("/rest/v1/" + path, token))
+        fun total(a: JSONArray, key: String) = (0 until a.length()).sumOf { a.optJSONObject(it)?.optDouble(key, 0.0) ?: 0.0 }
+        val monthSales = rows("sales?select=total&business_id=eq.$id&status=eq.completed&sold_at=gte.$start")
+        val daySales = rows("sales?select=total&business_id=eq.$id&status=eq.completed&sold_at=gte.$dayStart&sold_at=lt.$nextDay")
+        val expensesAllowed = workspace.role == "owner" || workspace.role == "manager"
+        val monthExpenses = if (expensesAllowed) rows("expenses?select=amount&business_id=eq.$id&expense_date=gte.$month") else JSONArray()
+        val dayExpenses = if (expensesAllowed) rows("expenses?select=amount&business_id=eq.$id&expense_date=eq.$today") else JSONArray()
+        val debts = rows("customer_debts?select=balance&business_id=eq.$id&status=in.(open,partially_paid)")
+        val products = rows("products?select=name,stock_quantity,low_stock_threshold&business_id=eq.$id&is_active=eq.true")
+        val low = (0 until products.length()).mapNotNull { i ->
+            val p = products.optJSONObject(i) ?: return@mapNotNull null
+            val q = p.optDouble("stock_quantity", 0.0)
+            if (q <= p.optDouble("low_stock_threshold", 0.0)) p.optString("name") to q else null
+        }.sortedBy { it.second }
+        val recentRows = rows("sales?select=receipt_number,total,status&business_id=eq.$id&order=sold_at.desc&limit=8")
+        val recent = (0 until recentRows.length()).mapNotNull { i ->
+            val x = recentRows.optJSONObject(i) ?: return@mapNotNull null
+            Triple(x.optString("receipt_number"), x.optDouble("total"), x.optString("status"))
+        }
+        DashboardSnapshot(total(daySales,"total"),daySales.length(),total(monthSales,"total"),monthSales.length(),
+            total(dayExpenses,"amount"),total(monthExpenses,"amount"),total(debts,"balance"),products.length(),low,recent)
     }
 
     suspend fun signOut() = withContext(Dispatchers.IO) {

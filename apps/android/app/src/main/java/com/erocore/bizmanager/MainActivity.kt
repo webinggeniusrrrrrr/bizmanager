@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -105,6 +106,14 @@ private fun BizManagerApp(repository: AuthRepository) {
                         }
                     } catch (error: Exception) {
                         "ERROR: " + (error.message ?: "Unable to sign in. Please try again.")
+                    }
+                },
+                onForgotPassword = { email ->
+                    try {
+                        repository.sendPasswordReset(email)
+                        "If an account exists for this email, a password reset link has been sent."
+                    } catch (error: Exception) {
+                        "ERROR: " + (error.message ?: "Unable to send reset email.")
                     }
                 }
             )
@@ -680,18 +689,20 @@ private fun AuthScreen(
     val scope = rememberCoroutineScope()
 
     Box(Modifier.fillMaxSize().background(
-        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFEAF5EF), Canvas, Color.White))
+        androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF063B27), Color(0xFF087A50), Color(0xFFF2F7F3)), start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(1100f, 1500f))
     ), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)
-                .background(Color.White, RoundedCornerShape(24.dp))
-                .padding(horizontal = 22.dp, vertical = 26.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 30.dp)
+                .background(Color.White, RoundedCornerShape(28.dp))
+                .padding(horizontal = 24.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).background(Green, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
-                    Text("B", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-                }
+                androidx.compose.foundation.Image(
+                    painter = painterResource(id = R.drawable.bizmanager_mark),
+                    contentDescription = "BizManager logo",
+                    modifier = Modifier.size(58.dp)
+                )
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text("BizManager", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
@@ -699,8 +710,8 @@ private fun AuthScreen(
                 }
             }
             Spacer(Modifier.height(9.dp))
-            Text("YOUR BUSINESS, IN CONTROL", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-            Text(if (createAccount) "Create your account" else "Welcome back", color = Ink, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+            Text("BUSINESS MANAGEMENT, SIMPLIFIED", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.35.sp)
+            Text(if (createAccount) "Create your account" else "Welcome back", color = Ink, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp)
             Text(if (createAccount) "Set up your access and start managing your business." else "Sign in to continue to your business workspace.", color = Muted, fontSize = 12.sp)
             OutlinedTextField(
                 value = email, onValueChange = { email = it; error = ""; message = "" },
@@ -751,7 +762,7 @@ private fun AuthScreen(
                     }
                 },
                 enabled = !busy && email.contains("@") && password.length >= 8,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Green)
             ) {

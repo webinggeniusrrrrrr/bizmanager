@@ -16,7 +16,7 @@ export default function ForgotPasswordPage(){
   finally{setBusy(false);}
  }
  return <main className="auth-shell"><section className="auth-card">
-  <Link href="/login" className="auth-brand"><span className="brand-mark">B</span><span>BizManager<small>BY EROCORE TECHNOLOGIES</small></span></Link>
+  <Link href="/login" className="auth-brand"><img className="brand-logo" src="/bizmanager-logo.png" alt="BizManager logo" width="40" height="40" /><span>BizManager<small>BY EROCORE TECHNOLOGIES</small></span></Link>
   <p className="eyebrow">ACCOUNT RECOVERY</p><h1>Forgot password?</h1>
   <p className="muted">Enter the email address linked to your BizManager account and we’ll send a secure reset link.</p>
   <form className="auth-form" onSubmit={submit}>

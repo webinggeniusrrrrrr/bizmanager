@@ -9,6 +9,7 @@ type Subscription = {
   plan_code: string;
   status: string;
   current_period_end: string | null;
+  trial_ends_at: string | null;
   created_at: string;
 };
 
@@ -37,7 +38,7 @@ export default async function AdminPage() {
   const admin = createSubscriptionAdmin();
   const [businessCount, subscriptionsResult, paymentsResult, businessesResult] = await Promise.all([
     admin.from("businesses").select("id", { count: "exact", head: true }),
-    admin.from("business_subscriptions").select("id,business_id,plan_code,status,current_period_end,created_at").order("created_at", { ascending: false }).limit(200),
+    admin.from("business_subscriptions").select("id,business_id,plan_code,status,current_period_end,trial_ends_at,created_at").order("created_at", { ascending: false }).limit(200),
     admin.from("subscription_payments").select("id,business_id,amount_kobo,currency,status,reference,paid_at,created_at").order("created_at", { ascending: false }).limit(100),
     admin.from("businesses").select("id,name,created_at").order("created_at", { ascending: false }).limit(200),
   ]);
@@ -52,7 +53,7 @@ export default async function AdminPage() {
   const businessNames = new Map(businesses.map((business) => [business.id, business.name || "Unnamed business"]));
   const active = subscriptions.filter((item) => item.status === "active").length;
   const trialing = subscriptions.filter((item) => item.status === "trialing").length;
-  const expired = subscriptions.filter((item) => ["expired", "past_due", "cancelled"].includes(item.status) || (item.status === "trialing" && item.current_period_end && new Date(item.current_period_end).getTime() <= Date.now())).length;
+  const expired = subscriptions.filter((item) => ["expired", "past_due", "cancelled"].includes(item.status) || (item.status === "trialing" && item.trial_ends_at && new Date(item.trial_ends_at).getTime() <= Date.now())).length;
   const successfulPayments = payments.filter((item) => item.status === "success");
   const revenueKobo = successfulPayments.reduce((sum, item) => sum + Number(item.amount_kobo || 0), 0);
   const money = (kobo: number) => new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(kobo / 100);

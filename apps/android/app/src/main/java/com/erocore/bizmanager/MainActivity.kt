@@ -253,53 +253,59 @@ private fun WorkspaceApp(workspace: BusinessWorkspace, onSignOut: () -> Unit) {
                 )
             }
         ) { padding ->
-            if (selected == "Overview") Dashboard(workspace, Modifier.padding(padding))
+            if (selected == "Overview") Dashboard(workspace, repository, Modifier.padding(padding))
             else FeaturePlaceholder(selected, Modifier.padding(padding))
         }
     }
 }
 
+
 @Composable
-private fun Dashboard(workspace: BusinessWorkspace, modifier: Modifier = Modifier) {
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(15.dp, 22.dp, 15.dp, 30.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+private fun Dashboard(workspace: BusinessWorkspace, repository: AuthRepository, modifier: Modifier = Modifier) {
+    var snapshot by remember { mutableStateOf<DashboardSnapshot?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    fun reload() { scope.launch { loading=true; error=""; try { snapshot=repository.loadDashboard(workspace) } catch(e:Exception) { error=e.message ?: "Dashboard data could not be loaded." } finally { loading=false } } }
+    LaunchedEffect(workspace.id) { reload() }
+    val fmt = remember(workspace.currencyCode) { java.text.NumberFormat.getCurrencyInstance(java.util.Locale("en","NG")).apply { currency=java.util.Currency.getInstance(workspace.currencyCode); maximumFractionDigits=2 } }
+    fun cash(v:Double)=fmt.format(v)
+    LazyColumn(modifier.fillMaxSize(), contentPadding=PaddingValues(15.dp,22.dp,15.dp,30.dp), verticalArrangement=Arrangement.spacedBy(14.dp)) {
         item {
-            Text("BUSINESS OVERVIEW", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-            Text("Your business at a glance", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Here’s what’s happening in " + workspace.name + " today.", color = Muted, fontSize = 11.sp)
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(7.dp).background(Color(0xFF24A36D), CircleShape)); Spacer(Modifier.width(6.dp)); Text("Workspace active · " + workspace.role, color = Green, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
+            Text("BUSINESS OVERVIEW",color=Green,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.2.sp)
+            Text("Good day, "+workspace.name,color=Ink,fontSize=23.sp,fontWeight=FontWeight.ExtraBold)
+            Text("Here’s what’s happening in your business today.",color=Muted,fontSize=11.sp)
+            Row(verticalAlignment=Alignment.CenterVertically) { Text("Workspace active",color=Green,fontSize=10.sp,fontWeight=FontWeight.SemiBold); Spacer(Modifier.weight(1f)); TextButton(onClick={reload()},enabled=!loading) { Icon(Icons.Default.Refresh,null); Text("Refresh") } }
         }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Metric("Sales today", "₦0.00", "0 completed sales", Icons.Default.TrendingUp, Modifier.weight(1f))
-                    Metric("Expenses today", "₦0.00", "Expenses recorded", Icons.Default.RemoveCircleOutline, Modifier.weight(1f))
+        if(loading && snapshot==null) item { Box(Modifier.fillMaxWidth().padding(24.dp),contentAlignment=Alignment.Center) { CircularProgressIndicator(color=Green) } }
+        if(error.isNotBlank()) item { Text(error,Modifier.fillMaxWidth().background(Color(0xFFFFEEEE),RoundedCornerShape(9.dp)).padding(12.dp),color=Color(0xFFB42318),fontSize=11.sp) }
+        snapshot?.let { x ->
+            item { Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                Row(horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                    Metric("Sales today",cash(x.todaySales),"${x.todayCount} completed sales",Icons.Default.TrendingUp,Modifier.weight(1f))
+                    if(workspace.role in listOf("owner","manager")) Metric("Expenses today",cash(x.todayExpenses),"Expenses recorded",Icons.Default.RemoveCircleOutline,Modifier.weight(1f))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Metric("Sales this month", "₦0.00", "0 completed sales", Icons.Default.ShowChart, Modifier.weight(1f))
-                    Metric("Expenses this month", "₦0.00", "Operating costs", Icons.Default.Payments, Modifier.weight(1f))
+                Row(horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                    Metric("Sales this month",cash(x.monthSales),"${x.monthCount} completed sales",Icons.Default.ShowChart,Modifier.weight(1f))
+                    if(workspace.role in listOf("owner","manager")) Metric("Expenses this month",cash(x.monthExpenses),"Operating costs",Icons.Default.Payments,Modifier.weight(1f))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Metric("Outstanding debts", "₦0.00", "Unpaid balances", Icons.Default.Schedule, Modifier.weight(1f))
-                    Metric("Products in stock", "0", "0 need restocking", Icons.Default.Inventory2, Modifier.weight(1f))
+                Row(horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                    Metric("Outstanding debts",cash(x.debts),"Unpaid balances",Icons.Default.Schedule,Modifier.weight(1f))
+                    Metric("Products in stock",x.productCount.toString(),"${x.lowStock.size} need restocking",Icons.Default.Inventory2,Modifier.weight(1f))
                 }
-            }
-        }
-        item { Panel("Recent sales", "Your latest recorded transactions") { Empty("No sales recorded yet", "Your latest sales will appear here.", Icons.Default.ReceiptLong) } }
-        item { Panel("Stock watch", "Products at or below their alert level") { Empty("Stock levels look good", "Your inventory alerts will appear here.", Icons.Default.CheckCircle) } }
-        item {
-            Text("SHORTCUTS", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-            Text("Quick actions", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text("Get common tasks done without searching through the menu.", color = Muted, fontSize = 10.sp)
-            Spacer(Modifier.height(8.dp))
-            listOf("New sale" to "Checkout a customer", "Add product" to "Update your inventory", "Add customer" to "Manage customer records", "View reports" to "Review business performance").forEach { (title, sub) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).background(Color.White, RoundedCornerShape(10.dp)).clickable { }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(32.dp).background(Mint, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.ChevronRight, null, tint = Green) }
-                    Spacer(Modifier.width(10.dp))
-                    Column { Text(title, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold); Text(sub, color = Muted, fontSize = 9.sp) }
-                    Spacer(Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, null, tint = Muted)
-                }
-            }
+            } }
+            item { Panel("Recent sales","Your latest recorded transactions") {
+                if(x.recent.isEmpty()) Empty("No sales recorded yet","Your latest sales will appear here.",Icons.Default.ReceiptLong)
+                else x.recent.forEach { sale -> Row(Modifier.fillMaxWidth().padding(vertical=7.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Icon(Icons.Default.Receipt,null,tint=Green); Spacer(Modifier.width(9.dp))
+                    Column(Modifier.weight(1f)) { Text("Receipt #"+sale.first,color=Ink,fontSize=11.sp,fontWeight=FontWeight.Bold); Text(sale.third,color=Muted,fontSize=9.sp) }
+                    Text(cash(sale.second),color=Ink,fontSize=11.sp,fontWeight=FontWeight.Bold)
+                }; HorizontalDivider(color=Line) }
+            } }
+            item { Panel("Stock watch","Products at or below their alert level") {
+                if(x.lowStock.isEmpty()) Empty("Stock levels look good","No active products are below their alert level.",Icons.Default.CheckCircle)
+                else x.lowStock.take(5).forEach { p -> Row(Modifier.fillMaxWidth().padding(vertical=7.dp),verticalAlignment=Alignment.CenterVertically) { Icon(Icons.Default.WarningAmber,null,tint=Color(0xFFD97706)); Spacer(Modifier.width(8.dp)); Text(p.first,Modifier.weight(1f),color=Ink,fontSize=11.sp,fontWeight=FontWeight.Bold); Text("${p.second} left",color=Color(0xFFB45309),fontSize=10.sp) } }
+            } }
         }
     }
 }

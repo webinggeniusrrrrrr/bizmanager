@@ -7,7 +7,8 @@ import { useState } from "react";
 const items = [
   { href: "/dashboard", icon: "⌂", label: "Overview", detail: "Business dashboard" },
   { href: "/products", icon: "▦", label: "Products & inventory", detail: "Stock, prices and products" },
-  { href: "/sales", icon: "₦", label: "Sales & checkout", detail: "Transactions and receipts" },
+  { href: "/sales", icon: "₦", label: "Sales & checkout", detail: "Create and complete sales" },
+  { href: "/transactions", icon: "⌕", label: "Transactions & receipts", detail: "Search sales and reprint receipts" },
   { href: "/customers", icon: "♙", label: "Customers & debts", detail: "Contacts and repayments" },
   { href: "/expenses", icon: "−", label: "Expenses", detail: "Business operating costs" },
   { href: "/reports", icon: "↗", label: "Financial reports", detail: "Sales, costs and profit" },

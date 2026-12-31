@@ -33,7 +33,7 @@ begin
   v_sub:=v_sub+round(v_product.selling_price*v_qty,2);
   v_lines:=v_lines||jsonb_build_array(jsonb_build_object('product_id',v_product.id,'name',v_product.name,'sku',v_product.sku,'quantity',v_qty,'unit_price',v_product.selling_price,'line_total',round(v_product.selling_price*v_qty,2)));
  end loop;
- v_code:='BMS-'||upper(substr(encode(gen_random_bytes(10),'hex'),1,16));
+ v_code:='BMS-'||upper(substr(encode(extensions.gen_random_bytes(10),'hex'),1,16));
  insert into public.payment_slips(business_id,slip_code,items,subtotal,total,created_by) values(p_business_id,v_code,v_lines,v_sub,v_sub,v_user) returning id into v_id;
  return jsonb_build_object('id',v_id,'slip_code',v_code,'items',v_lines,'subtotal',v_sub,'total',v_sub,'status','pending');
 end; $function$;

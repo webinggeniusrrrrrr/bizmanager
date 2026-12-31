@@ -77,7 +77,7 @@ export default async function DashboardPage() {
 
   return <main className="workspace-page dashboard-page">
     <header className="workspace-header">
-      <Link href="/" className="auth-brand"><span className="brand-mark">B</span><span>BizManager<small>EROCORE TECHNOLOGIES</small></span></Link>
+      <Link href="/" className="auth-brand"><img className="brand-logo" src="/bizmanager-logo.png" alt="BizManager logo" width="40" height="40" /><span>BizManager<small>EROCORE TECHNOLOGIES</small></span></Link>
       <form action={signOut}><button className="secondary-button">Sign out</button></form>
     </header>
     <section className="dashboard-content">

@@ -64,10 +64,9 @@ export default function SubscriptionClient({
   }
 
   const dateTime = (value: string | null) => value
-    ? new Date(value).toLocaleString("en-NG", {
-        timeZone: "Africa/Lagos", weekday: "long", day: "numeric",
-        month: "long", year: "numeric", hour: "numeric", minute: "2-digit"
-      })
+    ? new Date(value).toLocaleDateString("en-GB", {
+        timeZone: "Africa/Lagos", day: "numeric", month: "2-digit", year: "numeric"
+      }).replace(/\\//g, "|")
     : "Not available";
 
   const isTrial = status === "trialing" && !!trialEndsAt && new Date(trialEndsAt).getTime() > Date.now();
@@ -90,12 +89,10 @@ export default function SubscriptionClient({
     <section className="subscription-plan-card" aria-label="Subscription dates">
       <p className="eyebrow">YOUR SUBSCRIPTION DATES</p>
       <div className="subscription-date-list">
-        {trialStartedAt && <div><span>Free trial started</span><strong>{dateTime(trialStartedAt)}</strong></div>}
-        {trialEndsAt && <div><span>Free trial expires</span><strong>{dateTime(trialEndsAt)}</strong></div>}
         {periodStart && <div><span>Paid subscription started</span><strong>{dateTime(periodStart)}</strong></div>}
         {periodEnd && <div><span>Paid subscription expires</span><strong>{dateTime(periodEnd)}</strong></div>}
-        {!trialStartedAt && !trialEndsAt && !periodStart && !periodEnd &&
-          <p className="muted">Subscription dates will appear here when your business trial or paid subscription begins.</p>}
+        {!periodStart && !periodEnd &&
+          <p className="muted">Paid subscription dates will appear here after your business subscribes.</p>}
       </div>
     </section>
 

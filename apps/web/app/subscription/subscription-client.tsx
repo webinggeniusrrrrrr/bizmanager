@@ -3,14 +3,14 @@
 import { useEffect, useState } from "react";
 
 type Props = {
-  plan: string;
   status: string;
+  trialEndsAt: string | null;
   periodEnd: string | null;
   isOwner: boolean;
 };
 
-export default function SubscriptionClient({ plan, status, periodEnd, isOwner }: Props) {
-  const [busy, setBusy] = useState("");
+export default function SubscriptionClient({ status, trialEndsAt, periodEnd, isOwner }: Props) {
+  const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -19,7 +19,7 @@ export default function SubscriptionClient({ plan, status, periodEnd, isOwner }:
     if (!reference) return;
     let cancelled = false;
     (async () => {
-      setBusy("verify");
+      setBusy(true);
       try {
         const response = await fetch("/api/subscriptions/verify", {
           method: "POST", headers: { "Content-Type": "application/json" },
@@ -35,54 +35,67 @@ export default function SubscriptionClient({ plan, status, periodEnd, isOwner }:
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "Payment verification failed.");
       } finally {
-        if (!cancelled) setBusy("");
+        if (!cancelled) setBusy(false);
       }
     })();
     return () => { cancelled = true; };
   }, []);
 
-  async function choose(planCode: "professional" | "business_plus") {
-    setBusy(planCode); setError(""); setNotice("");
+  async function subscribe() {
+    setBusy(true);
+    setError("");
+    setNotice("");
     try {
       const response = await fetch("/api/subscriptions/initialize", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan: planCode })
+        body: JSON.stringify({})
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not start payment.");
       window.location.assign(result.authorizationUrl);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not start payment.");
-      setBusy("");
+      setBusy(false);
     }
   }
 
+  const date = (value: string | null) => value
+    ? new Date(value).toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" })
+    : "—";
+  const isTrial = status === "trialing" && !!trialEndsAt && new Date(trialEndsAt).getTime() > Date.now();
+  const isActive = status === "active" && !!periodEnd && new Date(periodEnd).getTime() > Date.now();
+
   return <div className="subscription-wrap">
     <div className="subscription-current">
-      <div><p className="eyebrow">CURRENT SUBSCRIPTION</p><h2>{plan === "professional" ? "Professional" : plan === "business_plus" ? "Business Plus" : "Starter"} plan</h2>
-      <p className="muted">Status: <b>{status}</b>{periodEnd ? " · Renews/expires " + new Date(periodEnd).toLocaleDateString("en-NG", {day:"numeric",month:"long",year:"numeric"}) : ""}</p></div>
-      <span className="subscription-current-pill">{plan === "starter" ? "FREE" : "PAID PLAN"}</span>
+      <div>
+        <p className="eyebrow">SUBSCRIPTION STATUS</p>
+        <h2>{isTrial ? "Free 7-day trial" : isActive ? "Subscription active" : "Subscription required"}</h2>
+        <p className="muted">
+          {isTrial ? "Your trial ends " + date(trialEndsAt) : isActive ? "Your subscription is active until " + date(periodEnd) : "Your access is paused until the business subscription is renewed."}
+        </p>
+      </div>
+      <span className="subscription-current-pill">{isTrial ? "FREE TRIAL" : isActive ? "ACTIVE" : "INACTIVE"}</span>
     </div>
     {notice && <p className="form-success" role="status">{notice}</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
     <div className="subscription-plan-grid">
-      <article className="subscription-plan-card">
-        <p className="eyebrow">STARTER</p><h2>Free</h2><p className="muted">For a small business getting started.</p>
-        <ul><li>Up to 50 products</li><li>One business owner</li><li>No additional staff accounts</li><li>Basic sales and checkout</li></ul>
-        <button className="secondary-button" disabled>Included plan</button>
-      </article>
       <article className="subscription-plan-card subscription-plan-featured">
-        <p className="eyebrow">PROFESSIONAL</p><h2>₦10,000 <small>/ 30 days</small></h2><p className="muted">For growing teams and daily operations.</p>
-        <ul><li>Higher product and staff limits</li><li>Advanced business tools</li><li>Owner subscription covers invited staff</li><li>Priority feature access</li></ul>
-        <button className="primary-button" disabled={!isOwner || !!busy} onClick={() => choose("professional")}>{busy === "professional" ? "Connecting to Paystack…" : "Choose Professional"}</button>
-      </article>
-      <article className="subscription-plan-card">
-        <p className="eyebrow">BUSINESS PLUS</p><h2>₦15,000 <small>/ 30 days</small></h2><p className="muted">For businesses that need the full toolkit.</p>
-        <ul><li>Highest product and staff limits</li><li>All advanced business tools</li><li>Owner subscription covers invited staff</li><li>Priority feature access</li></ul>
-        <button className="primary-button" disabled={!isOwner || !!busy} onClick={() => choose("business_plus")}>{busy === "business_plus" ? "Connecting to Paystack…" : "Choose Business Plus"}</button>
+        <p className="eyebrow">BIZMANAGER FULL ACCESS</p>
+        <h2>₦15,000 <small>/ 30 days</small></h2>
+        <p className="muted">One plan with the complete BizManager toolkit for your business.</p>
+        <ul>
+          <li>Access to all available business features</li>
+          <li>One subscription covers the owner and invited staff</li>
+          <li>Product, stock, sales and business analysis tools</li>
+          <li>30 days of access after each successful payment</li>
+          <li>Secure payment verification through Paystack</li>
+        </ul>
+        <button className="primary-button" disabled={!isOwner || busy} onClick={subscribe}>
+          {busy ? "Connecting to Paystack…" : isActive ? "Renew for ₦15,000" : "Subscribe for ₦15,000"}
+        </button>
       </article>
     </div>
-    {!isOwner && <p className="inventory-message">Only the business owner can purchase or change a subscription.</p>}
-    <p className="subscription-note">Payments are processed securely by Paystack. A successful payment activates the selected plan for 30 days. This billing setup currently supports one-time renewals; automatic recurring billing is not enabled.</p>
+    {!isOwner && <p className="inventory-message">Only the business owner can purchase or renew the subscription. Ask the owner to complete payment.</p>}
+    <p className="subscription-note">New business workspaces receive a 7-day free trial. After the trial, a successful ₦15,000 payment activates the workspace for 30 days. Renewals are currently one-time payments, not automatic recurring charges.</p>
   </div>;
 }

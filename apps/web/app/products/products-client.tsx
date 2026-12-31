@@ -151,7 +151,7 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
 
   return <main className="products-page">
     <header className="products-header">
-      <Link href="/dashboard" className="products-brand"><span className="brand-mark">B</span><span>BizManager<small>{businessName}</small></span></Link>
+      <Link href="/dashboard" className="products-brand"><img className="brand-logo" src="/bizmanager-logo.png" alt="BizManager logo" width="36" height="36" /><span>BizManager<small>{businessName}</small></span></Link>
       <nav><Link href="/dashboard">Overview</Link><span className="current">Products &amp; inventory</span></nav>
       <Link className="secondary-button" href="/dashboard">Back to dashboard</Link>
     </header>

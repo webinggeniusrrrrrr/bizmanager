@@ -100,7 +100,7 @@
 .receipt-success b,.receipt-success small{display:block}.receipt-success b{font-size:12px}.receipt-success small{font-size:9px;margin-top:3px}.receipt-success>strong{display:block;font:800 19px Manrope;margin:12px 0 3px}.receipt-success p{font-size:10px;margin:0 0 8px}
 .sales-history{margin-top:15px}.sales-table{min-width:760px}.sales-table td{text-transform:capitalize}
 @media(max-width:900px){.sales-layout{grid-template-columns:1fr}.checkout-card{position:static}.sale-product-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:600px){.sales-content{padding:25px 14px 40px}.sale-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sale-product-option{padding:11px}.cart-line{grid-template-columns:minmax(0,1fr) 55px auto 16px}.cart-line input{width:55px}.sale-count{font-size:9px}.sales-content .products-title-row h1{font-size:22px}}
+@media(max-width:600px){.sales-content{padding:25px 14px 40px}.sale-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sale-product-option{padding:11px}.cart-line{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px 0}.cart-line-info{display:grid;gap:4px}.cart-line-controls{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}.cart-line-controls label{font-size:10px;gap:6px}.cart-line-controls input,.cart-line-controls select{width:100%;min-height:42px;padding:9px 6px;font-size:12px}.cart-line-bottom{padding-top:2px}.cart-line-bottom strong{font-size:13px}.cart-line-bottom button{min-height:36px;padding:8px 13px}.sale-count{font-size:9px}.sales-content .products-title-row h1{font-size:22px}}
 
 
 /* Expenses and financial reports */

@@ -8,6 +8,10 @@ on:
       - "apps/android/**"
       - ".github/workflows/android-build.yml"
 
+concurrency:
+  group: bizmanager-android-build
+  cancel-in-progress: true
+
 permissions:
   contents: read
 

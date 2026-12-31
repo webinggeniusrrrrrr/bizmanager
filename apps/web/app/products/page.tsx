@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import ProductsClient from "./products-client";
+import { getNgnExchangeRate } from "@/lib/currency";
 
 export default async function ProductsPage() {
   const supabase = await createClient();
@@ -16,6 +17,8 @@ export default async function ProductsPage() {
     .from("businesses").select("name, currency_code").eq("id", membership.business_id).single();
   if (businessError || !business) throw new Error("Business workspace could not be loaded.");
 
+  const exchangeRate = await getNgnExchangeRate(business.currency_code || "NGN");
+
   const { data: products, error: productsError } = await supabase
     .from("products")
     .select("id, name, sku, unit, purchase_price, selling_price, stock_quantity, low_stock_threshold, is_active, created_at")
@@ -27,6 +30,7 @@ export default async function ProductsPage() {
     businessId={membership.business_id}
     businessName={business.name}
     currencyCode={business.currency_code}
+    exchangeRate={exchangeRate}
     role={membership.role}
     initialProducts={products ?? []}
   />;

@@ -123,6 +123,7 @@ export default async function DashboardPage() {
           <Link href="/reports"><span>▥</span><b>View reports</b><small>Review performance</small></Link>
         </div>
       </section>
+      <p className="inventory-footnote">Exchange rates by <a href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer">Exchange Rate API</a>.</p>
       <p className="dashboard-footnote">Business type: {business.category} · Currency: {business.currency_code} · Base currency: NGN · Your role: {role}</p>
     </section>
   </main>;

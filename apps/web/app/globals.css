@@ -342,3 +342,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
  #invoice-print-area th,#invoice-print-area td{font-size:10px!important}
  @page{size:A4;margin:12mm}
 }
+
+
+/* Product image and editing controls */
+.product-cell{display:flex;align-items:center;gap:10px;min-width:180px}
+.product-thumb,.product-thumb-placeholder{width:42px;height:42px;flex:0 0 42px;border-radius:9px;object-fit:cover;background:#eef2f0}
+.product-thumb-placeholder{display:grid;place-items:center;color:#718078;font-size:9px;font-weight:700}
+.product-image-preview{display:flex;align-items:center;gap:12px;margin:8px 0 14px}
+.product-image-preview img{width:88px;height:88px;object-fit:cover;border-radius:12px;border:1px solid #dce5df}
+.product-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}

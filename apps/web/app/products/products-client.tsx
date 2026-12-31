@@ -9,7 +9,7 @@ type Product = {
   id: string; name: string; sku: string | null; unit: string;
   purchase_price: number | string; selling_price: number | string;
   stock_quantity: number | string; low_stock_threshold: number | string;
-  is_active: boolean; created_at: string;
+  is_active: boolean; created_at: string; image_url: string | null;
 };
 
 type Props = {
@@ -26,6 +26,9 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
   const [products, setProducts] = useState(initialProducts);
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState("");
   const [scanningSku, setScanningSku] = useState(false);
   const [scanMessage, setScanMessage] = useState("");
   const skuVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -101,22 +104,63 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
   const filtered = products.filter((p) => `${p.name} ${p.sku ?? ""}`.toLowerCase().includes(search.toLowerCase()));
   const lowStock = products.filter((p) => p.is_active && Number(p.stock_quantity) <= Number(p.low_stock_threshold)).length;
 
+  function startEdit(product: Product) {
+    setEditingProduct(product);
+    setForm({ name: product.name, sku: product.sku ?? "", unit: product.unit, purchase: String(Number(product.purchase_price) * exchangeRate), selling: String(Number(product.selling_price) * exchangeRate), stock: String(product.stock_quantity), threshold: String(product.low_stock_threshold) });
+    setImageFile(null); setImagePreview(product.image_url ?? ""); setShowForm(true); setError(""); setMessage("");
+  }
+
+  function chooseImage(file?: File) {
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { setError("Choose a JPG, PNG or WEBP image."); return; }
+    if (file.size > 5 * 1024 * 1024) { setError("Product image must be 5MB or smaller."); return; }
+    setImageFile(file); setImagePreview(URL.createObjectURL(file)); setError("");
+  }
+
+  async function saveProductImage(productId: string) {
+    if (!imageFile) return editingProduct?.image_url ?? null;
+    const extension = imageFile.type === "image/png" ? "png" : imageFile.type === "image/webp" ? "webp" : "jpg";
+    const path = businessId + "/" + productId + "." + extension;
+    const { error: uploadError } = await supabase.storage.from("product-images").upload(path, imageFile, { upsert: true, contentType: imageFile.type });
+    if (uploadError) throw uploadError;
+    return supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+  }
+
   async function addProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(""); setMessage("");
     const name = form.name.trim();
     if (!name) { setError("Enter a product name."); setBusy(false); return; }
     const numbers = [form.purchase, form.selling, form.stock, form.threshold].map(Number);
     if (numbers.some((n) => !Number.isFinite(n) || n < 0)) { setError("Prices and stock values must be zero or higher."); setBusy(false); return; }
-    const { error: saveError } = await supabase.rpc("create_product_with_stock", {
+    if (editingProduct) {
+      const { error: updateError } = await supabase.from("products").update({ name, sku: form.sku.trim() || null, unit: form.unit.trim() || "unit", purchase_price: numbers[0] / exchangeRate, selling_price: numbers[1] / exchangeRate, low_stock_threshold: numbers[3] }).eq("id", editingProduct.id).eq("business_id", businessId);
+      if (updateError) { setError(updateError.message); setBusy(false); return; }
+      try {
+        if (imageFile) {
+          const imageUrl = await saveProductImage(editingProduct.id);
+          const { error: imageUpdateError } = await supabase.from("products").update({ image_url: imageUrl }).eq("id", editingProduct.id).eq("business_id", businessId);
+          if (imageUpdateError) throw imageUpdateError;
+        }
+      } catch (err) { setError(err instanceof Error ? err.message : "Product saved, but image upload failed."); setBusy(false); return; }
+      setMessage("Product updated successfully."); setEditingProduct(null); setImageFile(null); setImagePreview(""); setShowForm(false); router.refresh(); setBusy(false); return;
+    }
+    const { data: newProductId, error: saveError } = await supabase.rpc("create_product_with_stock", {
       p_business_id: businessId, p_name: name, p_sku: form.sku, p_unit: form.unit,
       p_purchase_price: numbers[0] / exchangeRate, p_selling_price: numbers[1] / exchangeRate,
       p_stock_quantity: numbers[2], p_low_stock_threshold: numbers[3],
     });
     if (saveError) setError(saveError.message);
     else {
+      try {
+        if (imageFile && newProductId) {
+          const imageUrl = await saveProductImage(newProductId);
+          const { error: imageUpdateError } = await supabase.from("products").update({ image_url: imageUrl }).eq("id", newProductId).eq("business_id", businessId);
+          if (imageUpdateError) throw imageUpdateError;
+        }
+      } catch (err) { setError(err instanceof Error ? err.message : "Product added, but image upload failed."); setBusy(false); router.refresh(); return; }
       setMessage("Product added and opening stock recorded.");
       setForm({ name: "", sku: "", unit: "unit", purchase: "0", selling: "0", stock: "0", threshold: "5" });
-      setShowForm(false); router.refresh();
+      setImageFile(null); setImagePreview(""); setEditingProduct(null); setShowForm(false); router.refresh();
     }
     setBusy(false);
   }
@@ -166,18 +210,20 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
       </div>
       {error && <p className="inventory-message error">{error}</p>}
       {message && <p className="inventory-message success">{message}</p>}
-      {showForm && canManage && <section className="inventory-card"><div className="inventory-card-heading"><h2>Add a product</h2><span>New inventory item</span></div>
+      {showForm && canManage && <section className="inventory-card"><div className="inventory-card-heading"><h2>{editingProduct ? "Edit product" : "Add a product"}</h2><span>{editingProduct ? "Update product details" : "New inventory item"}</span></div>
         <form className="product-form" onSubmit={addProduct}>
           <label>Product name<input required maxLength={160} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Classic T-shirt" /></label>
+          <label>Product image (optional)<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => chooseImage(e.target.files?.[0])} /></label>
+          {imagePreview && <div className="product-image-preview"><img src={imagePreview} alt="Product preview" /><button type="button" className="table-action" onClick={() => { setImageFile(null); setImagePreview(""); }}>Remove image</button></div>}
           <label>SKU (optional)<div className="sku-entry-row"><input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} placeholder="Scan or enter barcode" /><button type="button" className="secondary-button" onClick={() => { setScanMessage(""); setScanningSku((value) => !value); }}>{scanningSku ? "Stop scan" : "Scan barcode"}</button></div></label>
           {scanningSku && <div className="barcode-scanner sku-barcode-scanner"><video ref={skuVideoRef} muted playsInline /><p>Point your camera at the product barcode. It will fill the SKU automatically.</p></div>}
           {scanMessage && <p className="inventory-message">{scanMessage}</p>}
           <label>Unit<input value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder="unit, pack, bottle..." /></label>
           <label>Cost price ({currencyCode})<input type="number" min="0" step="0.01" value={form.purchase} onChange={(e) => setForm({ ...form, purchase: e.target.value })} /></label>
           <label>Selling price ({currencyCode})<input type="number" min="0" step="0.01" value={form.selling} onChange={(e) => setForm({ ...form, selling: e.target.value })} /></label>
-          <label>Opening stock<input type="number" min="0" step="0.01" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} /></label>
+          {!editingProduct && <label>Opening stock<input type="number" min="0" step="0.01" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} /></label>}
           <label>Low-stock alert at<input type="number" min="0" step="0.01" value={form.threshold} onChange={(e) => setForm({ ...form, threshold: e.target.value })} /></label>
-          <div className="form-actions"><button className="primary-button" disabled={busy}>{busy ? "Saving..." : "Save product"}</button></div>
+          <div className="form-actions"><button className="primary-button" disabled={busy}>{busy ? "Saving..." : editingProduct ? "Save changes" : "Save product"}</button>{editingProduct && <button type="button" className="secondary-button" onClick={() => { setEditingProduct(null); setImageFile(null); setImagePreview(""); setShowForm(false); }}>Cancel</button>}</div>
         </form>
       </section>}
       {canManage && <section className="inventory-card"><div className="inventory-card-heading"><h2>Adjust stock</h2><span>Every adjustment is recorded</span></div>
@@ -191,7 +237,7 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
       </section>}
       <section className="inventory-card product-list-card"><div className="inventory-card-heading"><div><h2>Product list</h2><p>Prices and current stock quantities</p></div><input className="product-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products..." /></div>
         <div className="product-table-wrap"><table className="product-table"><thead><tr><th>PRODUCT</th><th>COST</th><th>SELLING PRICE</th><th>IN STOCK</th><th>STATUS</th>{canManage && <th>ACTION</th>}</tr></thead>
-          <tbody>{filtered.map((p) => <tr key={p.id}><td><b>{p.name}</b><small>{p.sku || "No SKU"}</small></td><td>{money(Number(p.purchase_price) * exchangeRate, currencyCode)}</td><td>{money(Number(p.selling_price) * exchangeRate, currencyCode)}</td><td><b>{Number(p.stock_quantity).toLocaleString("en-NG")} {p.unit}</b><small>Alert at {Number(p.low_stock_threshold)}</small></td><td><span className={p.is_active ? (Number(p.stock_quantity) <= Number(p.low_stock_threshold) ? "product-status low" : "product-status active") : "product-status inactive"}>{!p.is_active ? "Archived" : Number(p.stock_quantity) <= Number(p.low_stock_threshold) ? "Low stock" : "In stock"}</span></td>{canManage && <td><button className="table-action" disabled={busy} onClick={() => toggleActive(p)}>{p.is_active ? "Archive" : "Restore"}</button></td>}</tr>)}
+          <tbody>{filtered.map((p) => <tr key={p.id}><td><div className="product-cell">{p.image_url ? <img className="product-thumb" src={p.image_url} alt="" /> : <span className="product-thumb-placeholder">IMG</span>}<div><b>{p.name}</b><small>{p.sku || "No SKU"}</small></div></div></td><td>{money(Number(p.purchase_price) * exchangeRate, currencyCode)}</td><td>{money(Number(p.selling_price) * exchangeRate, currencyCode)}</td><td><b>{Number(p.stock_quantity).toLocaleString("en-NG")} {p.unit}</b><small>Alert at {Number(p.low_stock_threshold)}</small></td><td><span className={p.is_active ? (Number(p.stock_quantity) <= Number(p.low_stock_threshold) ? "product-status low" : "product-status active") : "product-status inactive"}>{!p.is_active ? "Archived" : Number(p.stock_quantity) <= Number(p.low_stock_threshold) ? "Low stock" : "In stock"}</span></td>{canManage && <td><div className="product-actions"><button className="table-action" disabled={busy} onClick={() => startEdit(p)}>Edit</button><button className="table-action" disabled={busy} onClick={() => toggleActive(p)}>{p.is_active ? "Archive" : "Restore"}</button></div></td>}</tr>)}
           {filtered.length === 0 && <tr><td colSpan={canManage ? 6 : 5} className="empty-products">{products.length ? "No products match your search." : "No products yet. Add your first product to start tracking inventory."}</td></tr>}</tbody>
         </table></div>
       </section>

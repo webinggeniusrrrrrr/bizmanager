@@ -1,0 +1,15 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+export default async function ActivityPage(){
+ const supabase=await createClient();const {data:claims}=await supabase.auth.getClaims();const uid=claims?.claims?.sub;if(!uid)redirect("/login");
+ const {data:member}=await supabase.from("business_members").select("business_id,role").eq("user_id",uid).limit(1).single();
+ if(!member)redirect("/setup");if(!["owner","manager"].includes(member.role))redirect("/dashboard");
+ const [{data:business},{data:logs,error}]=await Promise.all([
+  supabase.from("businesses").select("name").eq("id",member.business_id).single(),
+  supabase.from("business_activity_logs").select("id,actor_id,action,entity_type,entity_id,created_at").eq("business_id",member.business_id).order("created_at",{ascending:false}).limit(200)
+ ]);
+ if(error)throw new Error("Activity history could not be loaded.");
+ const title=(v:string)=>v.replace(/_/g," ").replace(/\b\w/g,x=>x.toUpperCase());
+ return <main className="products-page"><header className="products-header"><Link href="/dashboard" className="products-brand"><span className="brand-mark">B</span><span>BizManager<small>{business?.name}</small></span></Link><nav><Link href="/dashboard">Overview</Link><Link href="/products">Products</Link><Link href="/sales">Sales</Link><span className="current">Activity history</span></nav><Link className="secondary-button" href="/dashboard">Back to dashboard</Link></header><section className="products-content"><div className="products-title-row"><div><p className="eyebrow">WORKSPACE SECURITY</p><h1>Staff activity history</h1><p className="muted">A record of important changes made in this business.</p></div><span className="sale-count">{logs?.length||0} recent activities</span></div><section className="inventory-card"><div className="inventory-card-heading"><div><h2>Activity log</h2><p>Latest 200 recorded actions. Visible to owners and managers.</p></div></div><div className="product-table-wrap"><table className="product-table"><thead><tr><th>ACTIVITY</th><th>RECORD TYPE</th><th>RECORD ID</th><th>STAFF USER</th><th>DATE</th></tr></thead><tbody>{(logs||[]).map(log=><tr key={log.id}><td><b>{title(log.action)}</b></td><td>{title(log.entity_type)}</td><td>{log.entity_id?log.entity_id.slice(0,8)+"…":"—"}</td><td>{log.actor_id===uid?"You":log.actor_id?log.actor_id.slice(0,8)+"…":"System"}</td><td>{new Date(log.created_at).toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Lagos"})}</td></tr>)}{!logs?.length&&<tr><td colSpan={5} className="empty-products">No activity has been recorded yet.</td></tr>}</tbody></table></div></section><p className="inventory-footnote">Activity tracking records product, sales, expense and team membership changes from the time this feature was enabled.</p></section></main>;
+}

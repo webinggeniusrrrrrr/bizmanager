@@ -30,7 +30,8 @@ data class InventoryProduct(
     val purchasePrice: Double, val sellingPrice: Double, val stock: Double,
     val threshold: Double, val active: Boolean
 )
-\ndata class DashboardSnapshot(
+
+data class DashboardSnapshot(
     val todaySales: Double, val todayCount: Int, val monthSales: Double, val monthCount: Int,
     val todayExpenses: Double, val monthExpenses: Double, val debts: Double,
     val productCount: Int, val lowStock: List<Pair<String, Double>>, val recent: List<Triple<String, Double, String>>

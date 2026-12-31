@@ -26,9 +26,11 @@ export default async function DashboardPage() {
   const month = parts.find((p) => p.type === "month")?.value || String(now.getMonth() + 1).padStart(2, "0");
   const monthStart = year + "-" + month + "-01";
   const startIso = new Date(monthStart + "T00:00:00+01:00").toISOString();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit" }).format(now);
+  const todayStart = new Date(today + "T00:00:00+01:00").toISOString();
   const canViewExpenses = ["owner", "manager"].includes(role);
 
-  const [salesResult, productsResult, customersResult, debtsResult, expensesResult] = await Promise.all([
+  const [salesResult, productsResult, customersResult, debtsResult, expensesResult, todaySalesResult, todayExpensesResult] = await Promise.all([
     supabase.from("sales").select("id, receipt_number, total, status, sold_at, payment_method").eq("business_id", businessId).order("sold_at", { ascending: false }).limit(8),
     supabase.from("products").select("id, name, stock_quantity, low_stock_threshold, is_active").eq("business_id", businessId).eq("is_active", true),
     supabase.from("customers").select("id", { count: "exact", head: true }).eq("business_id", businessId),
@@ -37,7 +39,7 @@ export default async function DashboardPage() {
       ? supabase.from("expenses").select("amount").eq("business_id", businessId).gte("expense_date", monthStart)
       : Promise.resolve({ data: [], error: null })
   ]);
-  if (salesResult.error || productsResult.error || customersResult.error || debtsResult.error || expensesResult.error) {
+  if (salesResult.error || productsResult.error || customersResult.error || debtsResult.error || expensesResult.error || todaySalesResult.error || todayExpensesResult.error) {
     throw new Error("Dashboard information could not be loaded.");
   }
 
@@ -45,6 +47,9 @@ export default async function DashboardPage() {
   const monthSales = allSales.filter((sale) => sale.status === "completed" && sale.sold_at >= startIso);
   const salesTotal = monthSales.reduce((sum, sale) => sum + Number(sale.total || 0), 0);
   const expensesTotal = (expensesResult.data || []).reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
+  const todaySales = (todaySalesResult.data || []).filter(sale=>sale.status==="completed");
+  const todaySalesTotal = todaySales.reduce((sum,sale)=>sum+Number(sale.total||0),0);
+  const todayExpensesTotal = (todayExpensesResult.data || []).reduce((sum,expense)=>sum+Number(expense.amount||0),0);
   const outstanding = (debtsResult.data || []).reduce((sum, debt) => sum + Number(debt.balance || 0), 0);
   const products = productsResult.data || [];
   const lowStock = products.filter((product) => Number(product.stock_quantity) <= Number(product.low_stock_threshold));

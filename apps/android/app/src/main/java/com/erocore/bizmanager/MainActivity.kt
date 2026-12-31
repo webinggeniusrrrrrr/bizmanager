@@ -87,7 +87,10 @@ private fun BizManagerApp(repository: AuthRepository) {
         }
     }
 
-    MaterialTheme(colorScheme = lightColorScheme(primary = Green, secondary = DeepGreen, background = Canvas, surface = Color.White, onSurface = Ink)) {
+    MaterialTheme(
+        colorScheme = lightColorScheme(primary = Green, secondary = DeepGreen, background = Canvas, surface = Color.White, onSurface = Ink),
+        shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(26.dp))
+    ) {
         when {
             loading -> Box(Modifier.fillMaxSize().background(Canvas), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = Green)
@@ -227,9 +230,11 @@ private fun WorkspaceApp(workspace: BusinessWorkspace, repository: AuthRepositor
             ModalDrawerSheet(drawerContainerColor = Color.White) {
                 Column(Modifier.fillMaxWidth().padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(38.dp).background(Green, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
-                            Text("B", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                        }
+                        androidx.compose.foundation.Image(
+                            painter = painterResource(id = R.drawable.bizmanager_mark),
+                            contentDescription = "BizManager logo",
+                            modifier = Modifier.size(44.dp)
+                        )
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text("BizManager", color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)

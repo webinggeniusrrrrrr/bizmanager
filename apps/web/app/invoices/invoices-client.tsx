@@ -1,115 +1,68 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-type Product = { id:string; name:string; sku:string|null; unit:string; selling_price:number|string; is_active:boolean };
-type Customer = { id:string; name:string; phone:string|null; email:string|null };
-type InvoiceItem = { name:string; quantity:number; unit_price:number; line_total:number };
-type Invoice = { id:string; invoice_number:string; customer_id:string|null; customer_name:string; customer_email:string|null; customer_phone:string|null; customer_address:string|null; issue_date:string; due_date:string|null; status:string; items:InvoiceItem[]; subtotal:number|string; discount:number|string; total:number|string; amount_paid:number|string; notes:string|null; created_at:string };
-type Props = { businessId:string; businessName:string; currencyCode:string; exchangeRate:number; businessProfile:{phone:string|null;address:string|null;logoUrl:string|null}; products:Product[]; customers:Customer[]; initialInvoices:Invoice[]; userId:string };
-type DraftLine = { key:number; productId:string; name:string; quantity:string; unitPrice:string };
-const money=(value:number|string,currency:string)=>new Intl.NumberFormat("en-NG",{style:"currency",currency,maximumFractionDigits:2}).format(Number(value||0));
-const today=()=>new Date().toISOString().slice(0,10);
-const newLine=():DraftLine=>({key:Date.now()+Math.random(),productId:"",name:"",quantity:"1",unitPrice:"0"});
-
-export default function InvoicesClient({businessId,businessName,currencyCode,exchangeRate,businessProfile,products,customers,initialInvoices,userId}:Props){
- const router=useRouter(); const supabase=useMemo(()=>createClient(),[]);
- const [invoices,setInvoices]=useState(initialInvoices); const [showForm,setShowForm]=useState(false);
- const [selected,setSelected]=useState<Invoice|null>(null); const [lines,setLines]=useState<DraftLine[]>([newLine()]);
- const [customerId,setCustomerId]=useState(""); const [customerName,setCustomerName]=useState(""); const [customerEmail,setCustomerEmail]=useState(""); const [customerPhone,setCustomerPhone]=useState(""); const [customerAddress,setCustomerAddress]=useState("");
- const [issueDate,setIssueDate]=useState(today()); const [dueDate,setDueDate]=useState(""); const [discount,setDiscount]=useState("0"); const [notes,setNotes]=useState(""); const [initialStatus,setInitialStatus]=useState("sent");
- const [paymentInput,setPaymentInput]=useState(""); const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [query,setQuery]=useState(""); const [statusFilter,setStatusFilter]=useState("all");
- const validLines=lines.filter(line=>line.name.trim()&&Number(line.quantity)>0&&Number(line.unitPrice)>=0);
- const subtotal=validLines.reduce((sum,line)=>sum+Math.max(0,Number(line.quantity)||0)*Math.max(0,Number(line.unitPrice)||0),0);
- const discountValue=Math.min(subtotal,Math.max(0,Number(discount)||0)); const total=Math.max(0,subtotal-discountValue);
- const filtered=invoices.filter(inv=>(statusFilter==="all"||(statusFilter==="overdue"?(inv.status!=="paid"&&!!inv.due_date&&inv.due_date<today()&&Number(inv.total)>Number(inv.amount_paid)):inv.status===statusFilter))&&[inv.invoice_number,inv.customer_name].join(" ").toLowerCase().includes(query.toLowerCase()));
- function updateLine(key:number,patch:Partial<DraftLine>){setLines(old=>old.map(line=>line.key===key?{...line,...patch}:line))}
- function chooseProduct(key:number,productId:string){const product=products.find(p=>p.id===productId);updateLine(key,product?{productId,name:product.name,unitPrice:String(Number(product.selling_price)*exchangeRate)}:{productId:"",name:"",unitPrice:"0"})}
- function resetForm(){setLines([newLine()]);setCustomerId("");setCustomerName("");setCustomerEmail("");setCustomerPhone("");setCustomerAddress("");setIssueDate(today());setDueDate("");setDiscount("0");setNotes("");setInitialStatus("sent");setShowForm(false);setError("")}
- async function saveInvoice(e:React.FormEvent<HTMLFormElement>){
-  e.preventDefault();setError("");
-  if(!customerName.trim()){setError("Enter the customer's name.");return}
-  const valid=validLines;
-  if(!valid.length){setError("Add at least one valid invoice item.");return}
-  if(discountValue>subtotal){setError("Discount cannot be greater than the subtotal.");return}
-  if(dueDate&&dueDate<issueDate){setError("Due date cannot be earlier than the issue date.");return}
-  setBusy(true);
-  const baseSubtotal=subtotal/exchangeRate,baseDiscount=discountValue/exchangeRate,baseTotal=total/exchangeRate;
-  const items=valid.map(line=>({name:line.name.trim(),quantity:Number(line.quantity),unit_price:Number(line.unitPrice)/exchangeRate,line_total:Number(line.quantity)*Number(line.unitPrice)/exchangeRate}));
-  const {data,error:saveError}=await supabase.from("invoices").insert({business_id:businessId,customer_id:customerId||null,customer_name:customerName.trim(),customer_email:customerEmail.trim()||null,customer_phone:customerPhone.trim()||null,customer_address:customerAddress.trim()||null,issue_date:issueDate,due_date:dueDate||null,status:initialStatus,items,subtotal:baseSubtotal,discount:baseDiscount,total:baseTotal,amount_paid:0,notes:notes.trim()||null,created_by:userId}).select("*").single();
-  if(saveError){setError("Invoice could not be saved: "+saveError.message);setBusy(false);return}
-  setInvoices(old=>[data as Invoice,...old]);setSelected(data as Invoice);resetForm();router.refresh();setBusy(false);
+type Product={id:string;name:string;sku:string|null;unit:string;selling_price:number|string;stock_quantity:number|string};
+type SlipItem={product_id:string;name:string;sku:string|null;quantity:number;unit_price:number;line_total:number};
+type Slip={id:string;slip_code:string;items:SlipItem[];subtotal:number|string;total:number|string;status:string;created_at:string;expires_at:string};
+type Props={businessId:string;businessName:string;currencyCode:string;exchangeRate:number;businessProfile:{phone:string|null;address:string|null;logoUrl:string|null;showPhone:boolean;showAddress:boolean};products:Product[];initialSlips:Slip[]};
+type BarcodeWindow=Window&{JsBarcode?: (element:SVGElement,value:string,options?:Record<string,unknown>)=>void};
+const money=(n:number|string,currency:string)=>new Intl.NumberFormat("en-NG",{style:"currency",currency,maximumFractionDigits:2}).format(Number(n||0));
+export default function PaymentSlipsClient({businessId,businessName,currencyCode,exchangeRate,businessProfile,products,initialSlips}:Props){
+ const supabase=useMemo(()=>createClient(),[]);
+ const [slips,setSlips]=useState(initialSlips);const [cart,setCart]=useState<{product:Product;quantity:number}[]>([]);
+ const [search,setSearch]=useState("");const [mode,setMode]=useState<"create"|"pay">("create");
+ const [code,setCode]=useState("");const [selected,setSelected]=useState<Slip|null>(null);
+ const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
+ const [receipt,setReceipt]=useState<{receipt_number:string;items:{name:string;quantity:number;unit_price:number;line_total:number}[];total:number;payment_method:string}|null>(null);
+ const barcodeRef=useRef<SVGSVGElement|null>(null);const scanRef=useRef<HTMLInputElement|null>(null);
+ const total=cart.reduce((s,x)=>s+Number(x.product.selling_price)*x.quantity,0);
+ useEffect(()=>{const w=window as BarcodeWindow;if(w.JsBarcode)return;const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/jsbarcode@3.12.1/dist/JsBarcode.all.min.js";script.async=true;script.onload=()=>{if(barcodeRef.current&&selected)(window as BarcodeWindow).JsBarcode?.(barcodeRef.current,selected.slip_code,{format:"CODE128",displayValue:true,fontSize:13,height:58,margin:5});};document.head.appendChild(script);return()=>{}},[selected]);
+ useEffect(()=>{if(selected&&barcodeRef.current)(window as BarcodeWindow).JsBarcode?.(barcodeRef.current,selected.slip_code,{format:"CODE128",displayValue:true,fontSize:13,height:58,margin:5})},[selected]);
+ useEffect(()=>{if(mode==="pay")scanRef.current?.focus()},[mode]);
+ const shown=products.filter(p=>(p.name+" "+(p.sku||"")).toLowerCase().includes(search.toLowerCase()));
+ function add(p:Product){setCart(old=>{const found=old.find(x=>x.product.id===p.id);if(found)return old.map(x=>x.product.id===p.id?{...x,quantity:Math.min(Number(p.stock_quantity),x.quantity+1)}:x);return [...old,{product:p,quantity:1}]})}
+ function qty(id:string,n:number){setCart(old=>old.map(x=>x.product.id===id?{...x,quantity:Math.max(1,Math.min(Number(x.product.stock_quantity),n||1))}:x))}
+ async function createSlip(e:React.FormEvent){e.preventDefault();setBusy(true);setError("");setNotice("");if(!cart.length){setError("Select at least one product.");setBusy(false);return}
+  const {data,error:err}=await supabase.rpc("create_payment_slip",{p_business_id:businessId,p_items:cart.map(x=>({product_id:x.product.id,quantity:x.quantity}))});
+  if(err){setError(err.message);setBusy(false);return}
+  const d=data as {id:string;slip_code:string;items:SlipItem[];subtotal:number;total:number;status:string};
+  const next:Slip={...d,created_at:new Date().toISOString(),expires_at:new Date(Date.now()+86400000).toISOString()};
+  setSlips(old=>[next,...old]);setSelected(next);setCart([]);setNotice("Payment slip created. Print it and send the customer to the payment counter.");setBusy(false);
  }
- async function markAsSent(invoice:Invoice){
-  setBusy(true);setError("");
-  const {data,error:saveError}=await supabase.from("invoices").update({status:"sent",updated_at:new Date().toISOString()}).eq("id",invoice.id).select("*").single();
-  if(saveError){setError("Invoice status could not be updated: "+saveError.message)}else{const updated=data as Invoice;setInvoices(old=>old.map(item=>item.id===updated.id?updated:item));setSelected(updated)}
-  setBusy(false);
+ async function findSlip(e?:React.FormEvent){e?.preventDefault();setBusy(true);setError("");setNotice("");setSelected(null);
+  const clean=code.trim().toUpperCase();if(!clean){setError("Scan or enter a payment slip barcode.");setBusy(false);return}
+  const {data,error:err}=await supabase.from("payment_slips").select("id,slip_code,items,subtotal,total,status,created_at,expires_at").eq("business_id",businessId).eq("slip_code",clean).maybeSingle();
+  if(err||!data){setError(err?.message||"No payment slip matches that barcode.");setBusy(false);return}
+  const slip=data as Slip;if(slip.status!=="pending"){setError("This slip is already "+slip.status+". A payment cannot be processed again.");setBusy(false);return}
+  if(new Date(slip.expires_at).getTime()<Date.now()){setError("This payment slip has expired. Create a new slip at the sales counter.");setBusy(false);return}
+  setSelected(slip);setBusy(false);
  }
- async function recordPayment(invoice:Invoice){
-  const entered=Number(paymentInput);const nextPaid=Number(invoice.amount_paid)+entered/exchangeRate;
-  if(!Number.isFinite(entered)||entered<=0){setError("Enter a valid payment amount.");return}
-  if(nextPaid>Number(invoice.total)+0.005){setError("Payment cannot be greater than the outstanding balance.");return}
-  setBusy(true);setError("");
-  const status=nextPaid>=Number(invoice.total)-0.005?"paid":"partially_paid";
-  const {data,error:saveError}=await supabase.from("invoices").update({amount_paid:nextPaid,status,updated_at:new Date().toISOString()}).eq("id",invoice.id).select("*").single();
-  if(saveError){setError("Payment could not be saved: "+saveError.message)}else{const updated=data as Invoice;setInvoices(old=>old.map(item=>item.id===updated.id?updated:item));setSelected(updated);setPaymentInput("");}
-  setBusy(false);
+ async function confirmPayment(method:"cash"|"transfer"|"card"|"other"="cash"){
+  if(!selected)return;setBusy(true);setError("");setNotice("");
+  const {data,error:err}=await supabase.rpc("pay_payment_slip",{p_business_id:businessId,p_slip_code:selected.slip_code,p_payment_method:method});
+  if(err){setError(err.message);setBusy(false);return}
+  const saved=data as {sale_id:string;receipt_number:string;total:number;payment_method?:string};
+  const {data:rows}=await supabase.from("sale_items").select("item_name,quantity,unit_price,line_total").eq("sale_id",saved.sale_id);
+  setReceipt({receipt_number:saved.receipt_number,total:Number(saved.total),payment_method:method,items:(rows||[]).map((x:any)=>({name:x.item_name,quantity:Number(x.quantity),unit_price:Number(x.unit_price),line_total:Number(x.line_total)}))});
+  setSlips(old=>old.map(s=>s.id===selected.id?{...s,status:"paid"}:s));setSelected(null);setCode("");setNotice("Payment confirmed. The sale is recorded and stock has been updated.");setBusy(false);
  }
- function invoiceStatus(inv:Invoice){if(inv.status!=="paid"&&inv.due_date&&inv.due_date<today()&&Number(inv.total)>Number(inv.amount_paid))return "overdue";return inv.status}
- function printInvoice(){window.print()}
- const outstanding=invoices.reduce((sum,inv)=>sum+Math.max(0,Number(inv.total)-Number(inv.amount_paid)),0);
- const issued=invoices.reduce((sum,inv)=>sum+Number(inv.total),0);
- const display=(n:number|string)=>money(Number(n)*exchangeRate,currencyCode);
- return <main className="products-page invoices-page">
-  <header className="products-header"><Link href="/dashboard" className="products-brand"><img className="brand-logo" src="/bizmanager-logo.png" alt="BizManager logo" width="36" height="36"/><span>BizManager<small>{businessName}</small></span></Link><nav><Link href="/dashboard">Overview</Link><Link href="/sales">Sales</Link><span className="current">Invoices</span><Link href="/customers">Customers</Link></nav><Link className="secondary-button" href="/dashboard">Back to dashboard</Link></header>
+ function printSlip(){window.print()}
+ return <main className="products-page">
+  <header className="products-header"><Link href="/dashboard" className="products-brand"><img className="brand-logo" src="/bizmanager-logo.png" alt="BizManager logo" width="36" height="36"/><span>BizManager<small>{businessName}</small></span></Link><nav><Link href="/dashboard">Overview</Link><Link href="/sales">Sales</Link><span className="current">Payment slips</span></nav><Link className="secondary-button" href="/dashboard">Back to dashboard</Link></header>
   <section className="products-content">
-   <div className="products-title-row"><div><p className="eyebrow">BILLING &amp; PAYMENTS</p><h1>Invoices</h1><p className="muted">Create professional invoices, track due dates and record customer payments.</p></div><button className="primary-button" type="button" onClick={()=>{setSelected(null);setShowForm(!showForm);setError("")}}>{showForm?"Close form":"＋ Create invoice"}</button></div>
-   {error&&<p className="inventory-message error">{error}</p>}
-   <div className="report-grid invoice-stats"><article className="report-card"><span>Total invoices</span><strong>{invoices.length}</strong><small>Invoices created</small></article><article className="report-card"><span>Total invoiced</span><strong>{display(issued)}</strong><small>Before outstanding payments</small></article><article className="report-card"><span>Outstanding</span><strong>{display(outstanding)}</strong><small>Awaiting customer payment</small></article></div>
-   {showForm&&<section className="inventory-card invoice-form-card"><div className="inventory-card-heading"><div><h2>Create new invoice</h2><p>Invoice amounts are saved in NGN and shown in {currencyCode}.</p></div></div>
-    <form className="invoice-form" onSubmit={saveInvoice}>
-     <div className="invoice-form-grid">
-      <label>Customer<select value={customerId} onChange={e=>{const id=e.target.value;setCustomerId(id);const c=customers.find(x=>x.id===id);if(c){setCustomerName(c.name);setCustomerEmail(c.email||"");setCustomerPhone(c.phone||"")}}}><option value="">New / enter customer details</option>{customers.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-      <label>Customer name<input value={customerName} onChange={e=>setCustomerName(e.target.value)} required placeholder="Customer or company name"/></label>
-      <label>Email<input type="email" value={customerEmail} onChange={e=>setCustomerEmail(e.target.value)} placeholder="customer@example.com"/></label>
-      <label>Phone<input value={customerPhone} onChange={e=>setCustomerPhone(e.target.value)} placeholder="Phone number"/></label>
-      <label className="invoice-wide">Billing address<input value={customerAddress} onChange={e=>setCustomerAddress(e.target.value)} placeholder="Customer billing address"/></label>
-      <label>Issue date<input type="date" value={issueDate} onChange={e=>setIssueDate(e.target.value)} required/></label>
-      <label>Due date<input type="date" min={issueDate} value={dueDate} onChange={e=>setDueDate(e.target.value)}/></label>
-     </div>
-     <div className="invoice-lines-heading"><div><h3>Invoice items</h3><p>Add products or enter a custom item.</p></div><button type="button" className="secondary-button" onClick={()=>setLines(old=>[...old,newLine()])}>＋ Add item</button></div>
-     <div className="invoice-line-list">{lines.map(line=><div className="invoice-line" key={line.key}>
-      <label>Product (optional)<select value={line.productId} onChange={e=>chooseProduct(line.key,e.target.value)}><option value="">Custom item</option>{products.map(p=><option key={p.id} value={p.id}>{p.name}{p.sku?" · "+p.sku:""}</option>)}</select></label>
-      <label>Description<input value={line.name} onChange={e=>updateLine(line.key,{name:e.target.value})} placeholder="Item or service description" required/></label>
-      <label>Qty<input type="number" min="0.001" step="0.001" value={line.quantity} onChange={e=>updateLine(line.key,{quantity:e.target.value})} required/></label>
-      <label>Unit price ({currencyCode})<input type="number" min="0" step="0.01" value={line.unitPrice} onChange={e=>updateLine(line.key,{unitPrice:e.target.value})} required/></label>
-      <strong>{money((Number(line.quantity)||0)*(Number(line.unitPrice)||0),currencyCode)}</strong>
-      <button type="button" className="table-action invoice-remove" aria-label="Remove item" onClick={()=>setLines(old=>old.length>1?old.filter(x=>x.key!==line.key):[newLine()])}>×</button>
-     </div>)}</div>
-     <div className="invoice-bottom-grid"><label>Discount ({currencyCode})<input type="number" min="0" max={subtotal} step="0.01" value={discount} onChange={e=>setDiscount(e.target.value)}/></label><label>Notes / payment instructions<textarea rows={3} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Bank details, payment terms or a thank-you note"/></label><div className="invoice-total-box"><div><span>Subtotal</span><b>{money(subtotal,currencyCode)}</b></div><div><span>Discount</span><b>−{money(discountValue,currencyCode)}</b></div><div className="invoice-grand"><span>Total due</span><strong>{money(total,currencyCode)}</strong></div></div></div>
-     <div className="form-actions"><button type="button" className="secondary-button" onClick={resetForm}>Cancel</button><label className="invoice-status-choice">Save as<select value={initialStatus} onChange={e=>setInitialStatus(e.target.value)}><option value="draft">Draft</option><option value="sent">Issued / sent</option></select></label><button className="primary-button" disabled={busy}>{busy?"Saving invoice…":"Save invoice"}</button></div>
-    </form>
-   </section>}
-   <section className="inventory-card invoice-list-card"><div className="inventory-card-heading"><div><h2>Invoice history</h2><p>View, print and follow up on customer invoices.</p></div><span className="sale-count">{filtered.length} invoices</span></div>
-    <div className="invoice-filters"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search invoice number or customer…"/><select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="all">All statuses</option><option value="draft">Draft</option><option value="sent">Sent</option><option value="partially_paid">Partially paid</option><option value="paid">Paid</option><option value="overdue">Overdue</option></select></div>
-    <div className="product-table-wrap"><table className="product-table"><thead><tr><th>INVOICE</th><th>CUSTOMER</th><th>ISSUED</th><th>DUE DATE</th><th>TOTAL</th><th>OUTSTANDING</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>{filtered.map(inv=><tr key={inv.id}><td><b>{inv.invoice_number}</b></td><td>{inv.customer_name}</td><td>{new Date(inv.issue_date+"T00:00:00").toLocaleDateString("en-NG")}</td><td>{inv.due_date?new Date(inv.due_date+"T00:00:00").toLocaleDateString("en-NG"):"—"}</td><td><b>{display(inv.total)}</b></td><td>{display(Math.max(0,Number(inv.total)-Number(inv.amount_paid)))}</td><td><span className={"invoice-status-badge "+invoiceStatus(inv)}>{invoiceStatus(inv).replace("_"," ")}</span></td><td><button className="table-action" type="button" onClick={()=>{setSelected(inv);setShowForm(false);setError("")}}>View</button><button className="table-action" type="button" onClick={()=>{setSelected(inv);setTimeout(()=>window.print(),50)}}>Print</button></td></tr>)}{!filtered.length&&<tr><td colSpan={8} className="empty-products">No invoices found. Create your first invoice above.</td></tr>}</tbody></table></div>
-   </section>
-   {selected&&<section className="inventory-card invoice-detail-card"><div className="inventory-card-heading"><div><h2>{selected.invoice_number}</h2><p>Invoice details and payment tracking</p></div><div className="invoice-detail-actions">{selected.status==="draft"&&<button className="secondary-button" disabled={busy} onClick={()=>void markAsSent(selected)}>Mark as sent</button>}<button className="secondary-button" onClick={printInvoice}>Print / Save PDF</button><button className="table-action" onClick={()=>setSelected(null)}>Close</button></div></div>
-    <div className="invoice-preview" id="invoice-print-area">
-     <div className="invoice-preview-head">{businessProfile.logoUrl&&<img src={businessProfile.logoUrl} alt="" className="invoice-logo"/>}<div><h2>{businessName}</h2>{businessProfile.address&&<p>{businessProfile.address}</p>}{businessProfile.phone&&<p>{businessProfile.phone}</p>}</div><div className="invoice-preview-number"><span>INVOICE</span><strong>{selected.invoice_number}</strong><small>{selected.status.toUpperCase().replace("_"," ")}</small></div></div>
-     <div className="invoice-preview-meta"><div><small>BILL TO</small><b>{selected.customer_name}</b>{selected.customer_address&&<span>{selected.customer_address}</span>}{selected.customer_email&&<span>{selected.customer_email}</span>}{selected.customer_phone&&<span>{selected.customer_phone}</span>}</div><div><small>ISSUE DATE</small><b>{new Date(selected.issue_date+"T00:00:00").toLocaleDateString("en-NG")}</b><small>DUE DATE</small><b>{selected.due_date?new Date(selected.due_date+"T00:00:00").toLocaleDateString("en-NG"):"Upon receipt"}</b></div></div>
-     <div className="product-table-wrap"><table className="product-table invoice-preview-table"><thead><tr><th>DESCRIPTION</th><th>QTY</th><th>UNIT PRICE</th><th>AMOUNT</th></tr></thead><tbody>{(selected.items||[]).map((item,i)=><tr key={i}><td>{item.name}</td><td>{item.quantity}</td><td>{display(item.unit_price)}</td><td><b>{display(item.line_total)}</b></td></tr>)}</tbody></table></div>
-     <div className="invoice-preview-totals"><div><span>Subtotal</span><b>{display(selected.subtotal)}</b></div><div><span>Discount</span><b>−{display(selected.discount)}</b></div><div className="invoice-grand"><span>Total</span><strong>{display(selected.total)}</strong></div><div><span>Amount paid</span><b>{display(selected.amount_paid)}</b></div><div className="invoice-balance"><span>Balance due</span><strong>{display(Math.max(0,Number(selected.total)-Number(selected.amount_paid)))}</strong></div></div>
-     {selected.notes&&<div className="invoice-notes"><b>Notes / payment instructions</b><p>{selected.notes}</p></div>}
-     <p className="invoice-thanks">Thank you for your business.</p>
-    </div>
-    {Number(selected.total)>Number(selected.amount_paid)&&<form className="invoice-payment-form no-print" onSubmit={e=>{e.preventDefault();void recordPayment(selected)}}><label>Record payment ({currencyCode})<input type="number" min="0.01" max={(Number(selected.total)-Number(selected.amount_paid))*exchangeRate} step="0.01" value={paymentInput} onChange={e=>setPaymentInput(e.target.value)} placeholder="Enter amount received" required/></label><button className="primary-button" disabled={busy}>{busy?"Saving…":"Record payment"}</button></form>}
-   </section>}
-   <p className="inventory-footnote">Invoice amounts are stored in NGN and converted to {currencyCode} for display. Exchange rates by <a href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer">Exchange Rate API</a>.</p>
+   <div className="products-title-row"><div><p className="eyebrow">COUNTER-TO-COUNTER CHECKOUT</p><h1>Barcode payment slips</h1><p className="muted">Create a short slip at the sales counter, then scan it at the payment counter.</p></div><span className="sale-count">{slips.filter(s=>s.status==="pending").length} pending</span></div>
+   <div className="invoice-filters"><button className={mode==="create"?"primary-button":"secondary-button"} onClick={()=>{setMode("create");setError("");setReceipt(null)}}>Create payment slip</button><button className={mode==="pay"?"primary-button":"secondary-button"} onClick={()=>{setMode("pay");setSelected(null);setError("");setReceipt(null)}}>Scan &amp; collect payment</button></div>
+   {error&&<p className="inventory-message error">{error}</p>}{notice&&<p className="inventory-message success">{notice}</p>}
+   {mode==="create"&&<div className="sales-layout"><section className="inventory-card sale-products"><div className="inventory-card-heading"><div><h2>Select products</h2><p>Choose the items the customer wants to buy.</p></div></div><input className="sale-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search product name or SKU..."/><div className="sale-product-grid">{shown.map(p=><button type="button" className="sale-product-option" key={p.id} onClick={()=>add(p)} disabled={Number(p.stock_quantity)<=0}><span className="sale-product-symbol">＋</span><b>{p.name}</b><small>{p.sku||"No SKU"} · {p.stock_quantity} {p.unit} available</small><strong>{money(Number(p.selling_price)*exchangeRate,currencyCode)}</strong></button>)}</div></section>
+    <section className="inventory-card checkout-card"><div className="inventory-card-heading"><div><h2>Payment slip items</h2><p>{cart.length} product(s)</p></div><button type="button" className="table-action" onClick={()=>setCart([])}>Clear</button></div>{cart.map(x=><div className="cart-line" key={x.product.id}><div><b>{x.product.name}</b><small>{money(Number(x.product.selling_price)*exchangeRate,currencyCode)} each</small></div><input aria-label={"Quantity "+x.product.name} type="number" min="1" max={Number(x.product.stock_quantity)} value={x.quantity} onChange={e=>qty(x.product.id,Number(e.target.value))}/><strong>{money(Number(x.product.selling_price)*x.quantity*exchangeRate,currencyCode)}</strong><button type="button" onClick={()=>setCart(old=>old.filter(y=>y.product.id!==x.product.id))}>×</button></div>)}<div className="sale-totals"><div><span>Total</span><strong>{money(total*exchangeRate,currencyCode)}</strong></div></div><button className="primary-button checkout-button" disabled={busy||!cart.length} onClick={e=>void createSlip(e as unknown as React.FormEvent)}>{busy?"Creating…":"Create & print payment slip"}</button><small className="checkout-hint">No sale is recorded and no stock is deducted until payment is confirmed.</small></section></div>}
+   {mode==="pay"&&<section className="inventory-card"><div className="inventory-card-heading"><div><h2>Scan payment slip</h2><p>Use a USB/Bluetooth barcode scanner or type the code.</p></div></div><form className="sale-search-row" onSubmit={findSlip}><input ref={scanRef} className="sale-search" value={code} onChange={e=>setCode(e.target.value)} placeholder="Scan barcode (BMS-...) and press Enter" autoComplete="off"/><button className="primary-button" disabled={busy}>{busy?"Looking up…":"Find slip"}</button></form>{selected&&<div className="invoice-detail-card"><h2>Payment slip: {selected.slip_code}</h2><p className="muted">Created {new Date(selected.created_at).toLocaleString("en-NG")}</p><div className="product-table-wrap"><table className="product-table"><thead><tr><th>ITEM</th><th>QTY</th><th>UNIT PRICE</th><th>AMOUNT</th></tr></thead><tbody>{selected.items.map((x,i)=><tr key={i}><td>{x.name}</td><td>{x.quantity}</td><td>{money(x.unit_price*exchangeRate,currencyCode)}</td><td>{money(x.line_total*exchangeRate,currencyCode)}</td></tr>)}</tbody></table></div><h2>Total due: {money(Number(selected.total)*exchangeRate,currencyCode)}</h2><label>Payment method<select id="slip-payment-method" defaultValue="cash"><option value="cash">Cash</option><option value="transfer">Bank transfer</option><option value="card">Card</option><option value="other">Other</option></select></label><button className="primary-button checkout-button" disabled={busy} onClick={()=>void confirmPayment((document.getElementById("slip-payment-method") as HTMLSelectElement).value as "cash"|"transfer"|"card"|"other")}>{busy?"Confirming payment…":"Confirm payment & generate receipt"}</button></div>}</section>}
+   {selected&&mode==="create"&&<section className="inventory-card slip-print-card"><div className="invoice-detail-actions"><button className="secondary-button" onClick={printSlip}>Print payment slip</button><button className="table-action" onClick={()=>setSelected(null)}>Close</button></div><div className="payment-slip-print"><div className="receipt-business">{businessProfile.logoUrl&&<img className="receipt-logo" src={businessProfile.logoUrl} alt=""/>}<div><h2>{businessName}</h2></div></div><div className="receipt-meta"><b>PAYMENT SLIP — NOT A RECEIPT</b>{businessProfile.showAddress&&businessProfile.address&&<span>Address: {businessProfile.address}</span>}{businessProfile.showPhone&&businessProfile.phone&&<span>Phone: {businessProfile.phone}</span>}<span>{selected.slip_code}</span><span>{new Date(selected.created_at).toLocaleString("en-NG")}</span></div><table className="receipt-items"><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead><tbody>{selected.items.map((x,i)=><tr key={i}><td>{x.name}</td><td>{x.quantity}</td><td>{money(x.line_total*exchangeRate,currencyCode)}</td></tr>)}</tbody></table><div className="receipt-totals"><div className="receipt-grand"><span>Total due</span><strong>{money(Number(selected.total)*exchangeRate,currencyCode)}</strong></div></div><svg ref={barcodeRef} className="slip-barcode"/><p className="receipt-thanks">Please proceed to the payment counter.</p></div></section>}
+   {receipt&&<section className="receipt-panel"><div className="receipt-actions no-print"><b>Payment successful · {receipt.receipt_number}</b><button className="secondary-button" onClick={()=>window.print()}>Print sales receipt</button></div><div className="printable-receipt"><div className="receipt-business">{businessProfile.logoUrl&&<img src={businessProfile.logoUrl} alt="" className="receipt-logo"/>}<div><h2>{businessName}</h2></div></div><div className="receipt-meta"><b>SALES RECEIPT</b>{businessProfile.showAddress&&businessProfile.address&&<span>Address: {businessProfile.address}</span>}{businessProfile.showPhone&&businessProfile.phone&&<span>Phone: {businessProfile.phone}</span>}<span>{receipt.receipt_number}</span><span>Payment: {receipt.payment_method}</span></div><table className="receipt-items"><thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead><tbody>{receipt.items.map((x,i)=><tr key={i}><td>{x.name}</td><td>{x.quantity}</td><td>{money(x.unit_price*exchangeRate,currencyCode)}</td><td>{money(x.line_total*exchangeRate,currencyCode)}</td></tr>)}</tbody></table><div className="receipt-totals"><div className="receipt-grand"><span>Total paid</span><strong>{money(receipt.total*exchangeRate,currencyCode)}</strong></div></div><p className="receipt-thanks">Thank you for your business!</p></div></section>}
+   <section className="inventory-card sales-history"><div className="inventory-card-heading"><div><h2>Recent payment slips</h2><p>Shared across devices signed into this business.</p></div></div><div className="product-table-wrap"><table className="product-table"><thead><tr><th>SLIP CODE</th><th>DATE</th><th>TOTAL</th><th>STATUS</th></tr></thead><tbody>{slips.map(s=><tr key={s.id}><td><b>{s.slip_code}</b></td><td>{new Date(s.created_at).toLocaleString("en-NG")}</td><td>{money(Number(s.total)*exchangeRate,currencyCode)}</td><td><span className={"invoice-status-badge "+s.status}>{s.status}</span></td></tr>)}{!slips.length&&<tr><td colSpan={4} className="empty-products">No payment slips yet.</td></tr>}</tbody></table></div></section>
   </section>
+  <style jsx global>{`@media print{body *{visibility:hidden!important}.payment-slip-print,.payment-slip-print *,.printable-receipt,.printable-receipt *{visibility:visible!important}.payment-slip-print,.printable-receipt{position:absolute;left:0;top:0;width:76mm!important;margin:0!important;padding:3mm!important;background:#fff!important;color:#000!important}.slip-print-card,.receipt-panel{border:0!important;padding:0!important;margin:0!important}.slip-barcode{max-width:100%}@page{size:80mm auto;margin:2mm}}`}</style>
  </main>;
 }

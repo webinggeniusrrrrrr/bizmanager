@@ -253,8 +253,12 @@ private fun WorkspaceApp(workspace: BusinessWorkspace, repository: AuthRepositor
                 )
             }
         ) { padding ->
-            if (selected == "Overview") Dashboard(workspace, repository, Modifier.padding(padding))
-            else FeaturePlaceholder(selected, Modifier.padding(padding))
+            when (selected) {
+                "Overview" -> Dashboard(workspace, repository, Modifier.padding(padding))
+                "Products & inventory" -> InventoryScreen(workspace, repository, Modifier.padding(padding))
+                "Sales & checkout" -> SalesCheckoutScreen(workspace, repository, Modifier.padding(padding))
+                else -> FeaturePlaceholder(selected, Modifier.padding(padding))
+            }
         }
     }
 }
@@ -455,6 +459,156 @@ private fun InventoryScreen(workspace: BusinessWorkspace, repository: AuthReposi
 private fun InventoryStat(title:String,value:String,modifier:Modifier=Modifier,alert:Boolean=false) {
     Card(modifier,shape=RoundedCornerShape(10.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=BorderStroke(1.dp,Line)) {
         Column(Modifier.padding(10.dp)) { Text(title,color=Muted,fontSize=8.sp); Text(value,color=if(alert) Color(0xFFB45309) else Ink,fontSize=19.sp,fontWeight=FontWeight.ExtraBold) }
+    }
+}
+
+
+private data class CartEntry(val product: InventoryProduct, val quantity: Double)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SalesCheckoutScreen(workspace: BusinessWorkspace, repository: AuthRepository, modifier: Modifier = Modifier) {
+    var products by remember { mutableStateOf<List<InventoryProduct>>(emptyList()) }
+    var customers by remember { mutableStateOf<List<SaleCustomer>>(emptyList()) }
+    var cart by remember { mutableStateOf<List<CartEntry>>(emptyList()) }
+    var search by remember { mutableStateOf("") }
+    var payment by remember { mutableStateOf("cash") }
+    var customerId by remember { mutableStateOf("") }
+    var discountText by remember { mutableStateOf("0") }
+    var paidText by remember { mutableStateOf("") }
+    var notes by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var receipt by remember { mutableStateOf<SaleReceipt?>(null) }
+    val scope = rememberCoroutineScope()
+    val formatter = remember(workspace.currencyCode) {
+        java.text.NumberFormat.getCurrencyInstance(java.util.Locale("en", "NG")).apply {
+            currency = java.util.Currency.getInstance(workspace.currencyCode)
+            maximumFractionDigits = 2
+        }
+    }
+    fun cash(value: Double) = formatter.format(value)
+    fun reload() {
+        scope.launch {
+            loading = true
+            error = ""
+            try {
+                products = repository.loadProducts(workspace).filter { it.active }
+                customers = repository.loadSaleCustomers(workspace)
+            } catch (e: Exception) { error = e.message ?: "Unable to load checkout data." }
+            finally { loading = false }
+        }
+    }
+    LaunchedEffect(workspace.id) { reload() }
+    val subtotal = cart.sumOf { it.product.sellingPrice * it.quantity }
+    val discount = discountText.toDoubleOrNull() ?: 0.0
+    val total = (subtotal - discount).coerceAtLeast(0.0)
+    val amountPaid = if (payment == "credit") (paidText.toDoubleOrNull() ?: 0.0) else total
+    val balance = (total - amountPaid).coerceAtLeast(0.0)
+    val filtered = products.filter { it.stock > 0 && (it.name + " " + it.sku).contains(search, true) }
+
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(15.dp, 18.dp, 15.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Text("SALES MANAGEMENT", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Text("Create a sale", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Choose products, review the cart and complete checkout.", color = Muted, fontSize = 11.sp)
+            TextButton(onClick = { reload() }, enabled = !loading) { Icon(Icons.Default.Refresh, null); Text("Refresh products") }
+        }
+        if (error.isNotBlank()) item { Text(error, Modifier.fillMaxWidth().background(Color(0xFFFFEEEE), RoundedCornerShape(9.dp)).padding(12.dp), color = Color(0xFFB42318), fontSize = 11.sp) }
+        receipt?.let { saved -> item {
+            Panel("Sale completed", "Receipt " + saved.receiptNumber) {
+                Text("Total: " + cash(saved.total), color = Green, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Paid: " + cash(saved.amountPaid) + "   ·   Balance: " + cash(saved.balance), color = Muted, fontSize = 11.sp)
+                Button(onClick = { receipt = null }, colors = ButtonDefaults.buttonColors(containerColor = Green)) { Text("New sale") }
+            }
+        } }
+        item {
+            Panel("Choose products", "Tap a product to add it to the current sale") {
+                OutlinedTextField(search, { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search by product name or SKU") }, leadingIcon = { Icon(Icons.Default.Search, null) })
+                if (loading) Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Green) }
+                else if (filtered.isEmpty()) Empty("No available products", "Add products or restock inventory before checkout.", Icons.Default.Inventory2)
+                else filtered.forEach { p ->
+                    Row(Modifier.fillMaxWidth().clickable {
+                        val old = cart.firstOrNull { it.product.id == p.id }
+                        if (old == null) cart = cart + CartEntry(p, 1.0)
+                        else if (old.quantity + 1 <= p.stock) cart = cart.map { if (it.product.id == p.id) it.copy(quantity = it.quantity + 1) else it }
+                    }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(p.name, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Stock: ${p.stock} ${p.unit}", color = Muted, fontSize = 9.sp)
+                        }
+                        Text(cash(p.sellingPrice), color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Icon(Icons.Default.AddCircle, null, tint = Green, modifier = Modifier.padding(start = 8.dp))
+                    }
+                    HorizontalDivider(color = Line)
+                }
+            }
+        }
+        item {
+            Panel("Current sale", "${cart.size} product line(s)") {
+                if (cart.isEmpty()) Empty("Your cart is empty", "Select products above to begin.", Icons.Default.ShoppingCart)
+                cart.forEach { line ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(line.product.name, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(cash(line.product.sellingPrice) + " each", color = Muted, fontSize = 9.sp)
+                            }
+                            Text(cash(line.product.sellingPrice * line.quantity), color = Ink, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            IconButton(onClick = { cart = cart.filterNot { it.product.id == line.product.id } }) { Icon(Icons.Default.DeleteOutline, "Remove", tint = Color(0xFFB42318)) }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Quantity", color = Muted, fontSize = 10.sp)
+                            Spacer(Modifier.width(8.dp))
+                            IconButton(onClick = { if (line.quantity > 1) cart = cart.map { if (it.product.id == line.product.id) it.copy(quantity = it.quantity - 1) else it } }) { Icon(Icons.Default.RemoveCircleOutline, null) }
+                            Text(line.quantity.toString(), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            IconButton(onClick = { if (line.quantity + 1 <= line.product.stock) cart = cart.map { if (it.product.id == line.product.id) it.copy(quantity = it.quantity + 1) else it } }) { Icon(Icons.Default.AddCircleOutline, null) }
+                        }
+                    }
+                    HorizontalDivider(color = Line)
+                }
+                if (cart.isNotEmpty()) {
+                    var customerExpanded by remember { mutableStateOf(false) }
+                    ExposedDropdownMenuBox(expanded = customerExpanded, onExpandedChange = { customerExpanded = !customerExpanded }) {
+                        OutlinedTextField(value = customers.firstOrNull { it.id == customerId }?.name ?: "No customer selected", onValueChange = {}, readOnly = true, label = { Text("Customer (optional)") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(customerExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                        ExposedDropdownMenu(expanded = customerExpanded, onDismissRequest = { customerExpanded = false }) {
+                            DropdownMenuItem(text = { Text("No customer selected") }, onClick = { customerId = ""; customerExpanded = false })
+                            customers.forEach { customer -> DropdownMenuItem(text = { Text(customer.name) }, onClick = { customerId = customer.id; customerExpanded = false }) }
+                        }
+                    }
+                    OutlinedTextField(discountText, { discountText = it }, label = { Text("Discount") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                    var paymentExpanded by remember { mutableStateOf(false) }
+                    ExposedDropdownMenuBox(expanded = paymentExpanded, onExpandedChange = { paymentExpanded = !paymentExpanded }) {
+                        OutlinedTextField(value = when(payment) { "cash" -> "Cash"; "transfer" -> "Bank transfer"; "card" -> "Card"; "credit" -> "Credit / part payment"; else -> "Other" }, onValueChange = {}, readOnly = true, label = { Text("Payment method") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(paymentExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                        ExposedDropdownMenu(expanded = paymentExpanded, onDismissRequest = { paymentExpanded = false }) {
+                            listOf("cash" to "Cash", "transfer" to "Bank transfer", "card" to "Card", "credit" to "Credit / part payment", "other" to "Other").forEach { (key, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { payment = key; paymentExpanded = false }) }
+                        }
+                    }
+                    if (payment == "credit") OutlinedTextField(paidText, { paidText = it }, label = { Text("Amount paid now") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(notes, { notes = it }, label = { Text("Sale note (optional)") }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(4.dp))
+                    Text("Subtotal: " + cash(subtotal), color = Muted, fontSize = 11.sp)
+                    Text("Total: " + cash(total), color = Ink, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                    if (payment == "credit") Text("Outstanding: " + cash(balance), color = Color(0xFFB45309), fontSize = 11.sp)
+                    Button(onClick = {
+                        if (discount < 0 || discount > subtotal) { error = "Discount must be between zero and subtotal."; return@Button }
+                        if (payment == "credit" && (customerId.isBlank() || amountPaid < 0 || amountPaid > total)) { error = "Choose a customer and enter a valid amount paid."; return@Button }
+                        scope.launch {
+                            busy = true; error = ""
+                            try {
+                                receipt = repository.completeSale(workspace, cart.map { it.product.id to it.quantity }, payment, if (payment == "credit") amountPaid else null, discount, customerId.ifBlank { null }, notes)
+                                cart = emptyList(); discountText = "0"; paidText = ""; notes = ""; reload()
+                            } catch (e: Exception) { error = e.message ?: "Unable to complete sale." }
+                            finally { busy = false }
+                        }
+                    }, enabled = !busy && !loading && workspace.role in listOf("owner", "manager", "cashier"), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Green)) {
+                        if (busy) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(17.dp), strokeWidth = 2.dp) else Text("Complete sale", fontWeight = FontWeight.Bold)
+                    }
+                    Text("Stock is deducted only after the secure checkout operation succeeds.", color = Muted, fontSize = 9.sp)
+                }
+            }
+        }
     }
 }
 

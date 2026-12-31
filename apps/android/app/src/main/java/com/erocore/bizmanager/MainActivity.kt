@@ -267,7 +267,14 @@ private fun WorkspaceApp(workspace: BusinessWorkspace, repository: AuthRepositor
                 "Overview" -> Dashboard(workspace, repository, Modifier.padding(padding))
                 "Products & inventory" -> InventoryScreen(workspace, repository, Modifier.padding(padding))
                 "Sales & checkout" -> SalesCheckoutScreen(workspace, repository, Modifier.padding(padding))
-                else -> FeaturePlaceholder(selected, Modifier.padding(padding))
+                "Transactions & receipts" -> TransactionsScreen(workspace, repository, Modifier.padding(padding))
+                "Customers & debts" -> CustomersScreen(workspace, repository, Modifier.padding(padding))
+                "Expenses" -> ExpensesScreen(workspace, repository, Modifier.padding(padding))
+                "Financial reports" -> ReportsScreen(workspace, repository, Modifier.padding(padding))
+                "Staff management" -> StaffScreen(workspace, repository, Modifier.padding(padding))
+                "Staff activity history" -> ActivityScreen(workspace, repository, Modifier.padding(padding))
+                "Business settings" -> BusinessSettingsScreen(workspace, repository, Modifier.padding(padding))
+                else -> Dashboard(workspace, repository, Modifier.padding(padding))
             }
         }
     }

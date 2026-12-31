@@ -75,6 +75,14 @@ class AuthRepository(context: Context) {
         }
     }
 
+    suspend fun sendPasswordReset(email: String) = withContext(Dispatchers.IO) {
+        if (!email.contains("@")) throw IOException("Enter a valid email address.")
+        val body = JSONObject()
+            .put("email", email.trim())
+            .put("redirect_to", "https://bizmanager-two.vercel.app/reset-password")
+        request("/auth/v1/recover", body)
+    }
+
     suspend fun restoreSession(): Boolean = withContext(Dispatchers.IO) {
         val refreshToken = prefs.getString("refresh_token", null) ?: return@withContext false
         try {

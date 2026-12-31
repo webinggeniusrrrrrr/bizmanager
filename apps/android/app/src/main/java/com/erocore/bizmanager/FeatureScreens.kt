@@ -1,6 +1,7 @@
 package com.erocore.bizmanager
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,11 +22,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import org.json.JSONObject
 
 private fun cash(w:BusinessWorkspace,v:Double)=java.text.NumberFormat.getCurrencyInstance(java.util.Locale("en","NG")).apply{currency=java.util.Currency.getInstance(w.currencyCode);maximumFractionDigits=2}.format(v)
 private fun shortDate(s:String)=s.take(10).ifBlank{"—"}
-@Composable private fun FeatureHeading(t:String,s:String){Column{Text("WORKSPACE",color=Green,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp);Text(t,color=Ink,fontSize=23.sp,fontWeight=FontWeight.ExtraBold);Text(s,color=Muted,fontSize=11.sp)}}
-@Composable private fun StatCard(t:String,v:String,m:Modifier=Modifier){Card(m,colors=CardDefaults.cardColors(containerColor=Color.White),border=BorderStroke(1.dp,Line),shape=RoundedCornerShape(11.dp)){Column(Modifier.padding(12.dp)){Text(t,color=Muted,fontSize=9.sp);Text(v,color=Ink,fontSize=14.sp,fontWeight=FontWeight.Bold)}}}
+@Composable private fun FeatureHeading(t:String,s:String){
+ Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=BorderStroke(1.dp,Line)){
+  Column(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=19.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+   Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(7.dp).background(Green,CircleShape));Spacer(Modifier.width(7.dp));Text("WORKSPACE",color=Green,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.25.sp)}
+   Text(t,color=Ink,fontSize=25.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=(-.45).sp)
+   Text(s,color=Muted,fontSize=12.sp,lineHeight=17.sp)
+  }
+ }
+}
+@Composable private fun StatCard(t:String,v:String,m:Modifier=Modifier){Card(m,colors=CardDefaults.cardColors(containerColor=Color.White),border=BorderStroke(1.dp,Line),shape=RoundedCornerShape(17.dp)){Column(Modifier.padding(horizontal=15.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(t,color=Muted,fontSize=11.sp,fontWeight=FontWeight.Medium);Text(v,color=Ink,fontSize=20.sp,fontWeight=FontWeight.ExtraBold)}}}
 @Composable private fun Err(s:String){Text(s,Modifier.fillMaxWidth().background(Color(0xFFFFEEEE),RoundedCornerShape(8.dp)).padding(10.dp),color=Color(0xFFB42318),fontSize=10.sp)}
 @Composable private fun Busy(){Box(Modifier.fillMaxWidth().padding(18.dp),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Green)}}
 
@@ -115,20 +125,115 @@ fun StaffScreen(w:BusinessWorkspace,r:AuthRepository,m:Modifier=Modifier){
  }
 }
 
-@Composable
-fun ActivityScreen(w:BusinessWorkspace,r:AuthRepository,m:Modifier=Modifier){
- var rows by remember{mutableStateOf(emptyList<ActivityRecord>())};var error by remember{mutableStateOf("")};var loading by remember{mutableStateOf(true)};var query by remember{mutableStateOf("")};val scope=rememberCoroutineScope()
- fun load(){scope.launch{loading=true;try{rows=r.loadActivity(w)}catch(e:Exception){error=e.message?:"Could not load activity"}finally{loading=false}}}
- LaunchedEffect(w.id){load()}
- LazyColumn(m.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
- item{FeatureHeading("Staff activity history","Recent actions recorded for this business.")}
- item{Row(verticalAlignment=Alignment.CenterVertically){StatCard("Activity events",rows.size.toString(),Modifier.weight(1f));TextButton(onClick={load()},enabled=!loading){Text("Refresh")}}}
- item{OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),label={Text("Search actions")},singleLine=true)}
- if(error.isNotBlank())item{Err(error)};if(loading)item{Busy()}
- item{Panel("Activity log","Newest events first"){rows.filter{(it.action+" "+it.entityType+" "+it.details).contains(query,true)}.forEach{x->Column(Modifier.padding(vertical=8.dp)){Text(x.action.replace("_"," "),color=Ink,fontWeight=FontWeight.Bold,fontSize=12.sp);Text(x.entityType+" · "+x.createdAt.replace("T"," ").take(16),color=Muted,fontSize=9.sp);Text("Actor "+x.actorId.take(8)+"…",color=Muted,fontSize=9.sp);if(x.details.isNotBlank())Text(x.details.take(220),color=Muted,fontSize=9.sp)};HorizontalDivider(color=Line)}}}
- }
+private fun activityDetails(raw:String):List<Pair<String,String>>{
+ if(raw.isBlank()) return emptyList()
+ return try{
+  val root=JSONObject(raw)
+  val old=root.optJSONObject("old")
+  val fresh=root.optJSONObject("new")
+  val keys=linkedSetOf<String>()
+  old?.keys()?.forEach{keys.add(it)}
+  fresh?.keys()?.forEach{keys.add(it)}
+  if(keys.isEmpty()) root.keys().asSequence().map{it}.toList().map{it to readableValue(root.opt(it))}
+  else keys.filterNot{it in setOf("id","business_id","created_at","updated_at")}.map{key->
+   val before=old?.opt(key);val after=fresh?.opt(key)
+   val label=key.replace("_"," ").replaceFirstChar{it.uppercase()}
+   val value=when{
+    old==null->readableValue(after)
+    fresh==null->readableValue(before)
+    before==after->readableValue(after)
+    else->(if(before==null||before==JSONObject.NULL) "—" else readableValue(before))+"  →  "+readableValue(after)
+   }
+   label to value
+  }.filter{it.second.isNotBlank()}.take(6)
+ }catch(_:Exception){listOf("Details" to raw.take(140))}
+}
+private fun readableValue(value:Any?):String=when(value){
+ null,JSONObject.NULL->"—"
+ is JSONObject->"Updated"
+ is org.json.JSONArray->"Updated"
+ else->value.toString().take(70)
 }
 
+@Composable
+fun ActivityScreen(w:BusinessWorkspace,r:AuthRepository,m:Modifier=Modifier){
+ var rows by remember{mutableStateOf(emptyList<ActivityRecord>())}
+ var error by remember{mutableStateOf("")}
+ var loading by remember{mutableStateOf(true)}
+ var query by remember{mutableStateOf("")}
+ var selected by remember{mutableStateOf<ActivityRecord?>(null)}
+ val scope=rememberCoroutineScope()
+ fun load(){scope.launch{loading=true;error="";try{rows=r.loadActivity(w)}catch(e:Exception){error=e.message?:"Could not load activity"}finally{loading=false}}}
+ LaunchedEffect(w.id){load()}
+ val filtered=remember(rows,query){rows.filter{(it.action+" "+it.entityType+" "+it.details+" "+it.actorId).contains(query,true)}}
+ LazyColumn(m.fillMaxSize(),contentPadding=PaddingValues(start=16.dp,end=16.dp,top=17.dp,bottom=30.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+  item{FeatureHeading("Staff activity history","A clear record of changes and actions across your business workspace.")}
+  item{
+   Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+    Card(Modifier.weight(1f),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Mint)){
+     Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically){
+      Box(Modifier.size(40.dp).background(Color.White,RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.History,null,tint=Green)}
+      Spacer(Modifier.width(11.dp))
+      Column{Text("ACTIVITY EVENTS",color=Green,fontSize=9.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp);Text(rows.size.toString(),color=Ink,fontSize=23.sp,fontWeight=FontWeight.ExtraBold)}
+     }
+    }
+    OutlinedButton(onClick={load()},enabled=!loading,shape=RoundedCornerShape(15.dp),contentPadding=PaddingValues(horizontal=13.dp,vertical=13.dp)){
+     if(loading)CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp,color=Green) else Icon(Icons.Default.Refresh,null,tint=Green)
+     Spacer(Modifier.width(5.dp));Text("Refresh",color=Green,fontWeight=FontWeight.SemiBold)
+    }
+   }
+  }
+  item{
+   OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),label={Text("Search activity")},placeholder={Text("Action, product, staff or details")},singleLine=true,leadingIcon={Icon(Icons.Default.Search,null,tint=Green)},trailingIcon={if(query.isNotBlank())IconButton(onClick={query=""}){Icon(Icons.Default.Close,"Clear search")}},shape=RoundedCornerShape(16.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,unfocusedBorderColor=Line))
+  }
+  if(error.isNotBlank())item{Err(error)}
+  if(loading&&rows.isEmpty())item{Busy()}
+  if(!loading&&filtered.isEmpty())item{
+   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=BorderStroke(1.dp,Line)){
+    Column(Modifier.fillMaxWidth().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){
+     Icon(Icons.Default.ManageSearch,null,tint=Green,modifier=Modifier.size(34.dp))
+     Text(if(query.isBlank())"No activity recorded yet" else "No matching activity",color=Ink,fontWeight=FontWeight.Bold,fontSize=15.sp)
+     Text(if(query.isBlank())"New workspace actions will appear here." else "Try another search term.",color=Muted,fontSize=12.sp)
+    }
+   }
+  }
+  if(filtered.isNotEmpty())item{Text("LATEST ACTIVITY",color=Muted,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)}
+  items(filtered,key={it.id}){x->
+   val details=remember(x.details){activityDetails(x.details)}
+   Card(onClick={selected=x},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=BorderStroke(1.dp,Line)){
+    Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+     Row(verticalAlignment=Alignment.CenterVertically){
+      Box(Modifier.size(38.dp).background(Mint,RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.EditNote,null,tint=Green)}
+      Spacer(Modifier.width(10.dp))
+      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+       Text(x.action.replace("_"," ").replaceFirstChar{it.uppercase()},color=Ink,fontSize=14.sp,fontWeight=FontWeight.Bold)
+       Text(x.entityType.replace("_"," ").replaceFirstChar{it.uppercase()},color=Muted,fontSize=11.sp)
+      }
+      AssistChip(onClick={selected=x},label={Text("Details",fontSize=10.sp)},leadingIcon={Icon(Icons.Default.ChevronRight,null,Modifier.size(15.dp))},colors=AssistChipDefaults.assistChipColors(labelColor=Green,leadingIconContentColor=Green))
+     }
+     HorizontalDivider(color=Line)
+     Row(verticalAlignment=Alignment.CenterVertically){
+      Icon(Icons.Default.Schedule,null,tint=Muted,modifier=Modifier.size(15.dp));Spacer(Modifier.width(6.dp))
+      Text(x.createdAt.replace("T"," ").take(16).replace("-","/"),color=Muted,fontSize=10.sp)
+      Spacer(Modifier.weight(1f))
+      Text("Staff "+x.actorId.take(8)+"…",color=Muted,fontSize=10.sp)
+     }
+     if(details.isNotEmpty()){
+      Column(Modifier.fillMaxWidth().background(Color(0xFFF7FAF8),RoundedCornerShape(12.dp)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+       Text("CHANGES",color=Green,fontSize=9.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
+       details.take(3).forEach{(key,value)->Row(verticalAlignment=Alignment.Top){Text(key,color=Muted,fontSize=10.sp,modifier=Modifier.weight(.42f));Text(value,color=Ink,fontSize=10.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(.58f))}}
+       if(details.size>3)Text("+ ${details.size-3} more changes",color=Green,fontSize=10.sp,fontWeight=FontWeight.SemiBold)
+      }
+     }
+    }
+   }
+  }
+ }
+ selected?.let{x->
+  val details=activityDetails(x.details)
+  AlertDialog(onDismissRequest={selected=null},shape=RoundedCornerShape(24.dp),title={Column(verticalArrangement=Arrangement.spacedBy(4.dp)){Text(x.action.replace("_"," ").replaceFirstChar{it.uppercase()},fontWeight=FontWeight.Bold);Text(x.entityType+" · "+x.createdAt.replace("T"," ").take(16),color=Muted,fontSize=11.sp,fontWeight=FontWeight.Normal)}},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){Text("Recorded by staff "+x.actorId.take(8)+"…",color=Muted,fontSize=11.sp);if(details.isEmpty())Text("No additional details recorded.",color=Muted) else details.forEach{(key,value)->Column(verticalArrangement=Arrangement.spacedBy(3.dp)){Text(key,color=Muted,fontSize=10.sp);Text(value,color=Ink,fontSize=12.sp,fontWeight=FontWeight.Medium)};HorizontalDivider(color=Line)}}},confirmButton={TextButton(onClick={selected=null}){Text("Close",color=Green)}})
+ }
+}
 @Composable
 fun BusinessSettingsScreen(w:BusinessWorkspace,r:AuthRepository,m:Modifier=Modifier){
  var phone by remember{mutableStateOf("")};var email by remember{mutableStateOf("")};var address by remember{mutableStateOf("")};var footer by remember{mutableStateOf("")};var sp by remember{mutableStateOf(true)};var sa by remember{mutableStateOf(true)};var se by remember{mutableStateOf(true)}

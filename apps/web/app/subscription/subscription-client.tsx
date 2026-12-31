@@ -68,7 +68,7 @@ export default function SubscriptionClient({ plan, status, periodEnd, isOwner }:
     <div className="subscription-plan-grid">
       <article className="subscription-plan-card">
         <p className="eyebrow">STARTER</p><h2>Free</h2><p className="muted">For a small business getting started.</p>
-        <ul><li>Up to 50 products</li><li>One business owner</li><li>No additional staff accounts</li><li>Basic sales and payment slips</li></ul>
+        <ul><li>Up to 50 products</li><li>One business owner</li><li>No additional staff accounts</li><li>Basic sales and checkout</li></ul>
         <button className="secondary-button" disabled>Included plan</button>
       </article>
       <article className="subscription-plan-card subscription-plan-featured">

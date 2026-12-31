@@ -8,12 +8,11 @@ export function createSubscriptionAdmin() {
 }
 
 export const PLAN_PRICES = {
-  professional: 1_000_000,
   business_plus: 1_500_000,
 } as const;
 
 export type PaidPlan = keyof typeof PLAN_PRICES;
 
 export function isPaidPlan(value: unknown): value is PaidPlan {
-  return value === "professional" || value === "business_plus";
+  return value === "business_plus";
 }

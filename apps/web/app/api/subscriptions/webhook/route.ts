@@ -38,15 +38,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Transaction validation failed." }, { status: 400 });
     }
 
-    await admin.from("subscription_payments").update({
-      status: "success", paid_at: tx.paid_at || new Date().toISOString()
-    }).eq("id", payment.id).eq("status", "pending");
-    await admin.from("business_subscriptions").update({
-      plan_code: planCode, status: "active",
-      current_period_start: new Date().toISOString(),
-      current_period_end: new Date(Date.now() + 30 * 86400000).toISOString(),
-      updated_at: new Date().toISOString()
-    }).eq("id", payment.subscription_id).eq("business_id", payment.business_id);
+    const { error: applyError } = await admin.rpc("apply_verified_subscription_payment", {
+      p_payment_id: payment.id,
+      p_plan_code: planCode,
+      p_paid_at: tx.paid_at || new Date().toISOString()
+    });
+    if (applyError) return NextResponse.json({ error: "Subscription activation failed." }, { status: 500 });
     return NextResponse.json({ received: true });
   } catch {
     return NextResponse.json({ error: "Webhook processing failed." }, { status: 500 });

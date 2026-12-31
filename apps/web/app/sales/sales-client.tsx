@@ -60,11 +60,10 @@ export default function SalesClient({businessId,businessName,currencyCode,busine
     <div className="receipt-business">
      {businessProfile.logoUrl&&<img src={businessProfile.logoUrl} alt="" className="receipt-logo"/>}
      <h2>{businessName}</h2>
-     {businessProfile.showAddress&&businessProfile.address&&<p>{businessProfile.address}</p>}
-     {businessProfile.showPhone&&businessProfile.phone&&<p>{businessProfile.phone}</p>}
-     {businessProfile.showEmail&&businessProfile.email&&<p>{businessProfile.email}</p>}
+     {businessProfile.showAddress&&businessProfile.address&&<p><strong>Address:</strong> {businessProfile.address}</p>}
+     {businessProfile.showPhone&&businessProfile.phone&&<p><strong>Phone:</strong> {businessProfile.phone}</p>}
     </div>
-    <div className="receipt-meta"><b>SALES RECEIPT</b><span>{receipt.receipt_number}</span><span>{new Date(receipt.soldAt).toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short"})}</span><span>Customer: {receipt.customerName}</span><span>Payment: {receipt.paymentMethod}</span></div>
+    <div className="receipt-meta"><b>SALES RECEIPT</b><span>{receipt.receipt_number}</span><span>{new Date(receipt.soldAt).toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short"})}</span><span>Payment: {receipt.paymentMethod}</span></div>
     <table className="receipt-items"><thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead><tbody>{receipt.items.map((item,index)=><tr key={index}><td>{item.name}</td><td>{item.quantity}</td><td>{money(item.unitPrice,currencyCode)}</td><td>{money(item.lineTotal,currencyCode)}</td></tr>)}</tbody></table>
     <div className="receipt-totals"><div><span>Subtotal</span><b>{money(receipt.subtotal,currencyCode)}</b></div><div><span>Discount</span><b>−{money(receipt.discount,currencyCode)}</b></div><div className="receipt-grand"><span>Total</span><strong>{money(receipt.total,currencyCode)}</strong></div><div><span>Amount paid</span><b>{money(receipt.amount_paid,currencyCode)}</b></div>{receipt.balance>0&&<div><span>Balance due</span><b>{money(receipt.balance,currencyCode)}</b></div>}</div>
     <p className="receipt-thanks">{businessProfile.receiptFooter||"Thank you for your business!"}</p>

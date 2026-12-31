@@ -340,18 +340,77 @@ class AuthRepository(context: Context) {
         return JSONObject(execute(req))
     }
 
+    /**
+     * Executes an API request and transparently refreshes the Supabase session once
+     * when an access token has expired. Refresh requests themselves are never retried.
+     */
     private fun execute(req: Request): String {
-        http.newCall(req).execute().use { response ->
-            val body = response.body?.string().orEmpty()
+        val first = http.newCall(req).execute()
+        if (first.code != 401 || req.url.encodedPath == "/auth/v1/token") {
+            return readResponse(first)
+        }
+
+        // Consume and close the unauthorized response before attempting token refresh.
+        val unauthorizedBody = first.body?.string().orEmpty()
+        first.close()
+
+        val refreshToken = prefs.getString("refresh_token", null)
+            ?: throw IOException("Your session has expired. Please sign in again.")
+        val refreshBody = JSONObject().put("refresh_token", refreshToken)
+            .toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+        val refreshRequest = Request.Builder()
+            .url("$baseUrl/auth/v1/token?grant_type=refresh_token")
+            .header("apikey", apiKey)
+            .header("Content-Type", "application/json")
+            .post(refreshBody)
+            .build()
+
+        val refreshed = try {
+            val response = http.newCall(refreshRequest).execute()
+            val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
+                clearSession()
+                val message = try {
+                    val error = JSONObject(raw)
+                    error.optString("msg").ifBlank {
+                        error.optString("message").ifBlank {
+                            error.optString("error_description").ifBlank { "Your session has expired. Please sign in again." }
+                        }
+                    }
+                } catch (_: Exception) { "Your session has expired. Please sign in again." }
+                throw IOException(message)
+            }
+            JSONObject(raw)
+        } catch (error: Exception) {
+            if (error is IOException && error.message?.contains("session has expired", true) == true) throw error
+            throw IOException("Unable to refresh your session. Check your internet connection and try again.", error)
+        }
+
+        saveSession(refreshed)
+        val newAccessToken = refreshed.optString("access_token")
+        if (newAccessToken.isBlank()) {
+            clearSession()
+            throw IOException("Your session has expired. Please sign in again.")
+        }
+
+        val retry = req.newBuilder()
+            .header("Authorization", "Bearer $newAccessToken")
+            .build()
+        return readResponse(http.newCall(retry).execute())
+    }
+
+    private fun readResponse(response: okhttp3.Response): String {
+        response.use {
+            val body = it.body?.string().orEmpty()
+            if (!it.isSuccessful) {
                 val message = try {
                     val error = JSONObject(body)
                     error.optString("msg").ifBlank {
                         error.optString("message").ifBlank {
-                            error.optString("error_description").ifBlank { "Request failed (${response.code})." }
+                            error.optString("error_description").ifBlank { "Request failed (${it.code})." }
                         }
                     }
-                } catch (_: Exception) { "Request failed (${response.code})." }
+                } catch (_: Exception) { "Request failed (${it.code})." }
                 throw IOException(message)
             }
             return body

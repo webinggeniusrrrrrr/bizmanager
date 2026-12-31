@@ -32,6 +32,9 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
   const [imageRemoved, setImageRemoved] = useState(false);
   const [scanningSku, setScanningSku] = useState(false);
   const [scanMessage, setScanMessage] = useState("");
+  const [stockBarcode, setStockBarcode] = useState("");
+  const [scanningStock, setScanningStock] = useState(false);
+  const stockVideoRef = useRef<HTMLVideoElement | null>(null);
   const skuVideoRef = useRef<HTMLVideoElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -100,6 +103,79 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
       stream?.getTracks().forEach((track) => track.stop());
     };
   }, [scanningSku]);
+
+  useEffect(() => {
+    if (!scanningStock) return;
+    let stream: MediaStream | null = null;
+    let timer: number | undefined;
+    let stopped = false;
+    const start = async () => {
+      try {
+        const browser = window as unknown as {
+          BarcodeDetector?: {
+            new (options?: { formats: string[] }): {
+              detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
+            };
+            getSupportedFormats?: () => Promise<string[]>;
+          };
+        };
+        if (!browser.BarcodeDetector) throw new Error("Camera barcode scanning is not supported in this browser. Use a USB scanner or enter the barcode.");
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access is unavailable on this device.");
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } });
+        if (stopped) { stream.getTracks().forEach((track) => track.stop()); return; }
+        const video = stockVideoRef.current;
+        if (!video) throw new Error("Camera preview could not be started.");
+        video.srcObject = stream;
+        await video.play();
+        const supported = typeof browser.BarcodeDetector.getSupportedFormats === "function"
+          ? await browser.BarcodeDetector.getSupportedFormats()
+          : ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "code_93", "codabar", "itf", "qr_code"];
+        const preferred = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "code_93", "codabar", "itf", "qr_code", "data_matrix", "pdf417", "aztec"];
+        const formats = preferred.filter((format) => supported.includes(format));
+        if (!formats.length) throw new Error("No compatible barcode format is supported. Try a USB scanner or enter the barcode.");
+        const detector = new browser.BarcodeDetector({ formats });
+        let detecting = false;
+        timer = window.setInterval(async () => {
+          if (detecting || stopped) return;
+          detecting = true;
+          try {
+            const value = (await detector.detect(video)).find((item) => item.rawValue?.trim())?.rawValue?.trim();
+            if (value) {
+              const match = products.find((product) => product.is_active && product.sku?.trim().toLowerCase() === value.toLowerCase());
+              setStockBarcode(value);
+              if (match) {
+                setAdjustment((current) => ({ ...current, productId: match.id }));
+                setScanMessage("Product found: " + match.name + ". Enter the stock change below.");
+              } else setScanMessage("No active product matches barcode " + value + ". Check that the barcode is saved as the product SKU.");
+              setScanningStock(false);
+            }
+          } catch { /* Ignore frames that cannot be decoded. */ }
+          finally { detecting = false; }
+        }, 300);
+      } catch (err) {
+        setScanMessage(err instanceof Error ? err.message : "Unable to start the stock barcode scanner.");
+        setScanningStock(false);
+      }
+    };
+    void start();
+    return () => {
+      stopped = true;
+      if (timer !== undefined) window.clearInterval(timer);
+      stream?.getTracks().forEach((track) => track.stop());
+    };
+  }, [scanningStock, products]);
+
+  function findStockProduct(code: string) {
+    const value = code.trim().toLowerCase();
+    if (!value) return;
+    const match = products.find((product) => product.is_active && product.sku?.trim().toLowerCase() === value);
+    if (match) {
+      setAdjustment((current) => ({ ...current, productId: match.id }));
+      setScanMessage("Product found: " + match.name + ". Enter the stock change below.");
+    } else {
+      setScanMessage("No active product matches barcode " + code.trim() + ". Check that the barcode is saved as the product SKU.");
+    }
+  }
 
   const canManage = role === "owner" || role === "manager";
   const filtered = products.filter((p) => `${p.name} ${p.sku ?? ""}`.toLowerCase().includes(search.toLowerCase()));
@@ -229,6 +305,10 @@ export default function ProductsClient({ businessId, businessName, currencyCode,
       </section>}
       {canManage && <section className="inventory-card"><div className="inventory-card-heading"><h2>Adjust stock</h2><span>Every adjustment is recorded</span></div>
         <form className="stock-adjust-form" onSubmit={adjustStock}>
+          <label>Scan product barcode<input value={stockBarcode} onChange={(e) => setStockBarcode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); findStockProduct(stockBarcode); } }} placeholder="Scan with USB/Bluetooth scanner, then press Enter" /></label>
+          <div className="sku-entry-row"><button type="button" className="secondary-button" onClick={() => { setScanMessage(""); setScanningStock((value) => !value); }}>{scanningStock ? "Stop camera scan" : "Scan with camera"}</button><span className="muted">Barcode must match the product SKU.</span></div>
+          {scanningStock && <div className="barcode-scanner stock-barcode-scanner"><video ref={stockVideoRef} muted playsInline /><p>Point the camera at the product barcode to select it for this stock update.</p></div>}
+          {scanMessage && <p className="inventory-message">{scanMessage}</p>}
           <label>Product<select required value={adjustment.productId} onChange={(e) => setAdjustment({ ...adjustment, productId: e.target.value })}><option value="">Select product</option>{products.filter((p) => p.is_active).map((p) => <option key={p.id} value={p.id}>{p.name} · {Number(p.stock_quantity)} {p.unit}</option>)}</select></label>
           <label>Stock change<input required type="number" step="0.01" value={adjustment.change} onChange={(e) => setAdjustment({ ...adjustment, change: e.target.value })} placeholder="+10 to add, -2 to remove" /></label>
           <label>Reason<select value={adjustment.type} onChange={(e) => setAdjustment({ ...adjustment, type: e.target.value })}><option value="purchase">New stock / purchase</option><option value="return">Customer return</option><option value="adjustment">Stock correction</option><option value="damage">Damaged / lost</option></select></label>

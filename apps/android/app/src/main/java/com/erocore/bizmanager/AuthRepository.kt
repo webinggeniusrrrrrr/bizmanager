@@ -67,7 +67,6 @@ class AuthRepository(context: Context) {
             saveSession(result)
             true
         } catch (_: Exception) {
-            clearSession()
             false
         }
     }

@@ -28,6 +28,9 @@ export default async function DashboardPage() {
   const startIso = new Date(monthStart + "T00:00:00+01:00").toISOString();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit" }).format(now);
   const todayStart = new Date(today + "T00:00:00+01:00").toISOString();
+  const tomorrowDate = new Date(new Date(today + "T12:00:00+01:00").getTime() + 86400000);
+  const tomorrow = new Intl.DateTimeFormat("en-CA", { timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit" }).format(tomorrowDate);
+  const tomorrowStart = new Date(tomorrow + "T00:00:00+01:00").toISOString();
   const canViewExpenses = ["owner", "manager"].includes(role);
 
   const [salesResult, productsResult, customersResult, debtsResult, expensesResult, todaySalesResult, todayExpensesResult] = await Promise.all([
@@ -38,7 +41,7 @@ export default async function DashboardPage() {
     canViewExpenses
       ? supabase.from("expenses").select("amount").eq("business_id", businessId).gte("expense_date", monthStart)
       : Promise.resolve({ data: [], error: null }),
-    supabase.from("sales").select("total,status").eq("business_id",businessId).gte("sold_at",todayStart),
+    supabase.from("sales").select("total,status").eq("business_id",businessId).gte("sold_at",todayStart).lt("sold_at",tomorrowStart),
     canViewExpenses
       ? supabase.from("expenses").select("amount").eq("business_id",businessId).eq("expense_date",today)
       : Promise.resolve({data:[],error:null})
@@ -84,6 +87,8 @@ export default async function DashboardPage() {
       </div>
 
       <div className="dashboard-metrics">
+        <article className="dashboard-metric dashboard-metric-primary"><span>Sales today</span><strong>{money(todaySalesTotal)}</strong><small>{todaySales.length} completed {todaySales.length === 1 ? "sale" : "sales"}</small><span className="dashboard-metric-icon">↗</span></article>
+        {canViewExpenses && <article className="dashboard-metric"><span>Expenses today</span><strong>{money(todayExpensesTotal)}</strong><small>Expenses recorded today</small><span className="dashboard-metric-icon">−</span></article>
         <article className="dashboard-metric dashboard-metric-primary"><span>Sales this month</span><strong>{money(salesTotal)}</strong><small>{monthSales.length} completed {monthSales.length === 1 ? "sale" : "sales"}</small><span className="dashboard-metric-icon">↗</span></article>
         {canViewExpenses && <article className="dashboard-metric"><span>Expenses this month</span><strong>{money(expensesTotal)}</strong><small>Recorded operating costs</small><span className="dashboard-metric-icon">−</span></article>}
         <article className="dashboard-metric"><span>Outstanding debts</span><strong>{money(outstanding)}</strong><small>Unpaid customer balances</small><span className="dashboard-metric-icon">◷</span></article>

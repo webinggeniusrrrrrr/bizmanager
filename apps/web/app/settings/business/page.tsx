@@ -106,9 +106,9 @@ export default async function BusinessSettingsPage({ searchParams }: { searchPar
           </div>
         </section>
         <section className="inventory-card">
-          <div className="inventory-card-heading"><div><h2>Regional preferences</h2><p>Used for currency formatting and local date/time display.</p></div></div>
+          <div className="inventory-card-heading"><div><h2>Regional preferences</h2><p>NGN is the base currency. Choose the currency used to display converted prices and financial totals.</p></div></div>
           <div className="settings-grid">
-            <label>Business currency<select name="currency_code" defaultValue={business.currency_code} disabled={!canEdit}>{currencies.map(c=><option key={c} value={c}>{c}</option>)}</select><small>Changing currency affects how amounts are displayed, not existing stored values.</small></label>
+            <label>Business currency<select name="currency_code" defaultValue={business.currency_code} disabled={!canEdit}>{currencies.map(c=><option key={c} value={c}>{c}</option>)}</select><small>All records are stored in NGN. Changing this setting converts displayed prices and financial totals using the latest available daily exchange rate.</small></label>
             <label>Time zone<select name="timezone" defaultValue={business.timezone} disabled={!canEdit}>{timezones.map(t=><option key={t} value={t}>{t.replaceAll("_"," ")}</option>)}</select></label>
           </div>
         </section>

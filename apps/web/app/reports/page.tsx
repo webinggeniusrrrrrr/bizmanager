@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import ReportExport from "./report-export";
+import { getNgnExchangeRate } from "@/lib/currency";
 
 export default async function ReportsPage(){
  const supabase=await createClient(); const {data:claims}=await supabase.auth.getClaims(); const userId=claims?.claims?.sub;
@@ -11,6 +12,7 @@ export default async function ReportsPage(){
  if(!["owner","manager"].includes(members[0].role))redirect("/dashboard");
  const businessId=members[0].business_id as string;
  const {data:business}=await supabase.from("businesses").select("name,currency_code").eq("id",businessId).single();
+ const exchangeRate=await getNgnExchangeRate(business?.currency_code||"NGN");
  const now=new Date(); const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit"}).formatToParts(now);
  const year=parts.find(p=>p.type==="year")?.value||String(now.getFullYear()); const month=parts.find(p=>p.type==="month")?.value||String(now.getMonth()+1).padStart(2,"0");
  const monthStart=year+"-"+month+"-01"; const startIso=new Date(monthStart+"T00:00:00+01:00").toISOString();
@@ -25,7 +27,7 @@ export default async function ReportsPage(){
  const cogs=(items||[]).filter(i=>saleIds.has(i.sale_id)).reduce((sum,i)=>sum+Number(i.quantity||0)*Number(i.unit_cost||0),0);
  const grossProfit=netSales-cogs; const expenseTotal=(expenses||[]).reduce((sum,e)=>sum+Number(e.amount||0),0);
  const operatingProfit=grossProfit-expenseTotal; const receivables=(debts||[]).reduce((sum,d)=>sum+Number(d.balance||0),0);
- const money=(n:number)=>new Intl.NumberFormat("en-NG",{style:"currency",currency:business?.currency_code||"NGN",maximumFractionDigits:2}).format(n);
+ const money=(n:number)=>new Intl.NumberFormat("en-NG",{style:"currency",currency:business?.currency_code||"NGN",maximumFractionDigits:2}).format(n*exchangeRate);
  const categories=Object.entries((expenses||[]).reduce((acc:Record<string,number>,e)=>{acc[e.category]=(acc[e.category]||0)+Number(e.amount||0);return acc;},{})).sort((a,b)=>b[1]-a[1]);
  const metrics=[["Net sales",netSales,"After recorded discounts"],["Cost of goods sold",cogs,"Based on saved item cost snapshots"],["Gross profit",grossProfit,"Net sales less cost of goods"],["Operating expenses",expenseTotal,"Expenses recorded this month"],["Estimated operating profit",operatingProfit,"Gross profit less operating expenses"],["Outstanding receivables",receivables,"Unpaid customer balances"]];
  return <main className="products-page"><header className="products-header"><Link href="/dashboard" className="products-brand"><img className="brand-logo" src="/bizmanager-logo.png" alt="BizManager logo" width="36" height="36" /><span>BizManager<small>{business?.name}</small></span></Link><nav><Link href="/dashboard">Overview</Link><Link href="/products">Products</Link><Link href="/sales">Sales</Link><Link href="/expenses">Expenses</Link><span className="current">Reports</span></nav><Link className="secondary-button" href="/dashboard">Back to dashboard</Link></header>

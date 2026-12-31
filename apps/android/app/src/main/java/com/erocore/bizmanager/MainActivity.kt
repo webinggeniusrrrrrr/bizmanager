@@ -336,6 +336,127 @@ private fun Empty(title: String, subtitle: String, icon: ImageVector) {
     }
 }
 
+
+@Composable
+private fun InventoryScreen(workspace: BusinessWorkspace, repository: AuthRepository, modifier: Modifier = Modifier) {
+    val canManage = workspace.role == "owner" || workspace.role == "manager"
+    var products by remember { mutableStateOf<List<InventoryProduct>>(emptyList()) }
+    var search by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var showAdd by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var sku by remember { mutableStateOf("") }
+    var unit by remember { mutableStateOf("unit") }
+    var cost by remember { mutableStateOf("0") }
+    var price by remember { mutableStateOf("0") }
+    var stock by remember { mutableStateOf("0") }
+    var threshold by remember { mutableStateOf("5") }
+    var selectedProduct by remember { mutableStateOf("") }
+    var change by remember { mutableStateOf("") }
+    var reason by remember { mutableStateOf("purchase") }
+    var note by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    fun reload() { scope.launch { loading=true; error=""; try { products=repository.loadProducts(workspace) } catch(e:Exception) { error=e.message ?: "Unable to load products." } finally { loading=false } } }
+    LaunchedEffect(workspace.id) { reload() }
+    val filtered = products.filter { it.name.contains(search,true) || it.sku.contains(search,true) }
+    val active = products.count { it.active }
+    val low = products.count { it.active && it.stock <= it.threshold }
+    val currency = remember(workspace.currencyCode) { java.text.NumberFormat.getCurrencyInstance(java.util.Locale("en","NG")).apply { this.currency=java.util.Currency.getInstance(workspace.currencyCode); maximumFractionDigits=2 } }
+    fun cash(v:Double)=currency.format(v)
+    LazyColumn(modifier.fillMaxSize(),contentPadding=PaddingValues(15.dp,20.dp,15.dp,32.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        item {
+            Text("INVENTORY MANAGEMENT",color=Green,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.2.sp)
+            Text("Products & inventory",color=Ink,fontSize=23.sp,fontWeight=FontWeight.ExtraBold)
+            Text("Keep your product list, prices and stock levels up to date.",color=Muted,fontSize=11.sp)
+            if(canManage) { Spacer(Modifier.height(8.dp)); Button(onClick={showAdd=!showAdd},colors=ButtonDefaults.buttonColors(containerColor=Green),shape=RoundedCornerShape(9.dp)) { Icon(if(showAdd) Icons.Default.Close else Icons.Default.Add,null); Text(if(showAdd) "Close form" else "Add product") } }
+        }
+        item { Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            InventoryStat("All products",products.size.toString(),Modifier.weight(1f))
+            InventoryStat("Active products",active.toString(),Modifier.weight(1f))
+            InventoryStat("Low stock",low.toString(),Modifier.weight(1f),low>0)
+        } }
+        if(error.isNotBlank()) item { Text(error,Modifier.fillMaxWidth().background(Color(0xFFFFEEEE),RoundedCornerShape(8.dp)).padding(12.dp),color=Color(0xFFB42318),fontSize=11.sp) }
+        if(message.isNotBlank()) item { Text(message,Modifier.fillMaxWidth().background(Mint,RoundedCornerShape(8.dp)).padding(12.dp),color=Green,fontSize=11.sp) }
+        if(showAdd && canManage) item {
+            Panel("Add a product","New inventory item") {
+                OutlinedTextField(name,{name=it},label={Text("Product name")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                OutlinedTextField(sku,{sku=it},label={Text("SKU (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                OutlinedTextField(unit,{unit=it},label={Text("Unit (unit, pack, bottle...)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(cost,{cost=it},label={Text("Cost price")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),modifier=Modifier.weight(1f))
+                    OutlinedTextField(price,{price=it},label={Text("Selling price")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),modifier=Modifier.weight(1f))
+                }
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(stock,{stock=it},label={Text("Opening stock")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),modifier=Modifier.weight(1f))
+                    OutlinedTextField(threshold,{threshold=it},label={Text("Low-stock alert")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),modifier=Modifier.weight(1f))
+                }
+                Button(onClick={
+                    val nums=listOf(cost,price,stock,threshold).map { it.toDoubleOrNull() }
+                    if(name.isBlank() || nums.any { it==null || it<0 } || unit.isBlank()) { error="Enter a product name, unit and valid non-negative numbers."; return@Button }
+                    scope.launch { busy=true; error=""; message=""; try { repository.createProduct(workspace,name.trim(),sku.trim(),unit.trim(),nums[0]!!,nums[1]!!,nums[2]!!,nums[3]!!); message="Product added and opening stock recorded."; name="";sku="";unit="unit";cost="0";price="0";stock="0";threshold="5";showAdd=false;reload() } catch(e:Exception) { error=e.message ?: "Unable to save product." } finally { busy=false } }
+                },enabled=!busy,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Green)) { Text(if(busy) "Saving..." else "Save product") }
+            }
+        }
+        if(canManage) item {
+            Panel("Adjust stock","Every adjustment is recorded") {
+                var expanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(expanded=expanded,onExpandedChange={expanded=!expanded}) {
+                    OutlinedTextField(value=products.firstOrNull { it.id==selectedProduct }?.let { it.name+" · "+it.stock+" "+it.unit } ?: "Select product",onValueChange={},readOnly=true,label={Text("Product")},trailingIcon={ExposedDropdownMenuDefaults.TrailingIcon(expanded)},modifier=Modifier.menuAnchor().fillMaxWidth())
+                    ExposedDropdownMenu(expanded=expanded,onDismissRequest={expanded=false}) {
+                        products.filter { it.active }.forEach { p -> DropdownMenuItem(text={Text(p.name+" · "+p.stock+" "+p.unit)},onClick={selectedProduct=p.id;expanded=false}) }
+                    }
+                }
+                OutlinedTextField(change,{change=it},label={Text("Stock change (+10 to add, -2 to remove)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),modifier=Modifier.fillMaxWidth())
+                var reasonExpanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(expanded=reasonExpanded,onExpandedChange={reasonExpanded=!reasonExpanded}) {
+                    OutlinedTextField(value=when(reason){"purchase"->"New stock / purchase";"return"->"Customer return";"adjustment"->"Stock correction";else->"Damaged / lost"},onValueChange={},readOnly=true,label={Text("Reason")},trailingIcon={ExposedDropdownMenuDefaults.TrailingIcon(reasonExpanded)},modifier=Modifier.menuAnchor().fillMaxWidth())
+                    ExposedDropdownMenu(expanded=reasonExpanded,onDismissRequest={reasonExpanded=false}) {
+                        listOf("purchase" to "New stock / purchase","return" to "Customer return","adjustment" to "Stock correction","damage" to "Damaged / lost").forEach { (v,l)-> DropdownMenuItem(text={Text(l)},onClick={reason=v;reasonExpanded=false}) }
+                    }
+                }
+                OutlinedTextField(note,{note=it},label={Text("Note (optional)")},modifier=Modifier.fillMaxWidth())
+                Button(onClick={
+                    val qty=change.toDoubleOrNull()
+                    if(selectedProduct.isBlank() || qty==null || qty==0.0) { error="Choose a product and enter a non-zero stock change."; return@Button }
+                    scope.launch { busy=true;error="";message="";try { repository.adjustStock(workspace,selectedProduct,qty,reason,note);message="Stock updated and movement recorded.";change="";note="";reload() } catch(e:Exception) {error=e.message ?: "Unable to update stock."} finally {busy=false} }
+                },enabled=!busy,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Green)) { Text(if(busy) "Updating..." else "Update stock") }
+            }
+        }
+        item { OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Search products by name or SKU")},leadingIcon={Icon(Icons.Default.Search,null)}) }
+        item { Panel("Product list","Prices and current stock quantities") {
+            if(loading) Box(Modifier.fillMaxWidth().padding(20.dp),contentAlignment=Alignment.Center) { CircularProgressIndicator(color=Green) }
+            else if(filtered.isEmpty()) Empty(if(products.isEmpty()) "No products yet" else "No matching products",if(products.isEmpty()) "Add your first product to start tracking inventory." else "Try another product name or SKU.",Icons.Default.Inventory2)
+            else filtered.forEach { p ->
+                Column(Modifier.fillMaxWidth().padding(vertical=9.dp)) {
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) { Text(p.name,color=Ink,fontSize=12.sp,fontWeight=FontWeight.Bold); Text(if(p.sku.isBlank()) "No SKU" else p.sku,color=Muted,fontSize=9.sp) }
+                        val status=if(!p.active) "Archived" else if(p.stock<=p.threshold) "Low stock" else "In stock"
+                        Text(status,color=if(!p.active) Muted else if(p.stock<=p.threshold) Color(0xFFB45309) else Green,fontSize=9.sp,fontWeight=FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Text("Cost: "+cash(p.purchasePrice)+"   ·   Selling: "+cash(p.sellingPrice),color=Muted,fontSize=10.sp)
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Text("In stock: ${p.stock} ${p.unit}  ·  Alert at ${p.threshold}",color=Ink,fontSize=10.sp,modifier=Modifier.weight(1f))
+                        if(canManage) TextButton(onClick={scope.launch { busy=true;error="";message="";try { repository.setProductActive(workspace,p.id,!p.active);products=products.map { if(it.id==p.id) it.copy(active=!p.active) else it };message="Product status updated." } catch(e:Exception) {error=e.message ?: "Unable to update product status."} finally {busy=false} }},enabled=!busy) { Text(if(p.active) "Archive" else "Restore",color=Green,fontSize=10.sp) }
+                    }
+                }
+                HorizontalDivider(color=Line)
+            }
+        } }
+        item { Text("Stock changes are saved to your business workspace. Negative stock is blocked by the stock adjustment function.",color=Muted,fontSize=9.sp) }
+    }
+}
+
+@Composable
+private fun InventoryStat(title:String,value:String,modifier:Modifier=Modifier,alert:Boolean=false) {
+    Card(modifier,shape=RoundedCornerShape(10.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=BorderStroke(1.dp,Line)) {
+        Column(Modifier.padding(10.dp)) { Text(title,color=Muted,fontSize=8.sp); Text(value,color=if(alert) Color(0xFFB45309) else Ink,fontSize=19.sp,fontWeight=FontWeight.ExtraBold) }
+    }
+}
+
 @Composable
 private fun FeaturePlaceholder(title: String, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

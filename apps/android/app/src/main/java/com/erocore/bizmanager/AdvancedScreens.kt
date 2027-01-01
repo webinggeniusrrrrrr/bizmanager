@@ -459,10 +459,16 @@ fun BusinessAssistantScreen(w: BusinessWorkspace, r: AuthRepository, m: Modifier
         val completedSales = analysis?.sales.orEmpty().filter { it.status == "completed" }
         val completedIds = completedSales.map { it.id }.toSet()
         val soldItems = analysis?.items.orEmpty().filter { it.saleId in completedIds }
-        val salesTotal = completedSales.sumOf { sale ->
-            // Item totals are used where available; dashboard totals provide the authoritative monthly figure.
-            soldItems.filter { it.saleId == sale.id }.sumOf { it.lineTotal }
-        }
+        val salesTotal = completedSales.sumOf { it.total }
+        val zone = ZoneId.of("Africa/Lagos")
+        val today = LocalDate.now(zone)
+        val monthStart = today.withDayOfMonth(1)
+        val previousStart = monthStart.minusMonths(1)
+        fun saleDay(sale: ProductAnalysisSale) = runCatching { Instant.parse(sale.soldAt).atZone(zone).toLocalDate() }.getOrNull()
+        val thisMonthRows = completedSales.filter { saleDay(it)?.let { day -> !day.isBefore(monthStart) } == true }
+        val lastMonthRows = completedSales.filter { saleDay(it)?.let { day -> !day.isBefore(previousStart) && day.isBefore(monthStart) } == true }
+        val thisMonthTotal = thisMonthRows.sumOf { it.total }
+        val lastMonthTotal = lastMonthRows.sumOf { it.total }
         val ranked = soldItems.groupBy { it.productId ?: "" }.map { (id, lines) ->
             val product = products.firstOrNull { it.id == id }
             Triple(product?.name ?: "Unknown product", lines.sumOf { it.quantity }, lines.sumOf { it.lineTotal })
@@ -495,8 +501,14 @@ fun BusinessAssistantScreen(w: BusinessWorkspace, r: AuthRepository, m: Modifier
             listOf("low stock", "stock", "inventory", "reorder").any { it in q } ->
                 if (d.lowStock.isEmpty()) "There are no products currently at or below their low-stock thresholds."
                 else "Products at or below their low-stock thresholds: " + d.lowStock.take(10).joinToString { "${it.first} (${it.second})" } + "."
-            listOf("sales", "revenue", "income", "turnover").any { it in q } ->
-                "Sales today are ${advancedMoney(w, d.todaySales)} from ${d.todayCount} completed sale(s). This month so far: ${advancedMoney(w, d.monthSales)} from ${d.monthCount} completed sale(s). Use Financial reports for the full date-range breakdown."
+            listOf("sales", "revenue", "income", "turnover").any { it in q } -> {
+                val change = if (lastMonthTotal == 0.0) "not comparable because there were no completed sales last month" else {
+                    val pct = ((thisMonthTotal - lastMonthTotal) / kotlin.math.abs(lastMonthTotal)) * 100.0
+                    (if (pct >= 0) "+" else "") + String.format(Locale.ROOT, "%.1f%%", pct)
+                }
+                if (q.contains("last month") && !q.contains("compare")) "Last month, completed sales totalled ${advancedMoney(w, lastMonthTotal)} across ${lastMonthRows.size} sale(s). This month so far: ${advancedMoney(w, thisMonthTotal)} across ${thisMonthRows.size} sale(s)."
+                else "Sales today are ${advancedMoney(w, d.todaySales)} from ${d.todayCount} completed sale(s). This month so far: ${advancedMoney(w, thisMonthTotal)} from ${thisMonthRows.size} completed sale(s). Last month: ${advancedMoney(w, lastMonthTotal)} from ${lastMonthRows.size} sale(s). Month-on-month sales-value change: $change."
+            }
             listOf("how many product", "product count", "number of product").any { it in q } ->
                 "You currently have ${d.productCount} active product(s) in your business workspace."
             listOf("improve", "recommend", "advice", "focus", "grow").any { it in q } -> {

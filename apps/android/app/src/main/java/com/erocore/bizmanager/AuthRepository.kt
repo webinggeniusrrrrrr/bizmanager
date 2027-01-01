@@ -49,7 +49,7 @@ data class ExpenseRecord(val id:String,val category:String,val description:Strin
 data class ActivityRecord(val id:String,val actorId:String,val action:String,val entityType:String,val details:String,val createdAt:String)
 data class MemberRecord(val id:String,val userId:String,val role:String,val createdAt:String)
 
-data class ProductAnalysisSale(val id: String, val soldAt: String, val status: String)
+data class ProductAnalysisSale(val id: String, val soldAt: String, val status: String, val total: Double)
 data class ProductAnalysisItem(val productId: String?, val saleId: String, val quantity: Double, val lineTotal: Double, val unitCost: Double)
 data class ProductAnalysisSnapshot(val sales: List<ProductAnalysisSale>, val items: List<ProductAnalysisItem>)
 data class PaymentSlipRecord(val id: String, val code: String, val total: Double, val status: String, val createdAt: String, val expiresAt: String)
@@ -316,10 +316,10 @@ class AuthRepository(context: Context) {
         val token = prefs.getString("access_token", null) ?: throw IOException("Please sign in again.")
         val zone = java.time.ZoneId.of("Africa/Lagos")
         val since = java.time.LocalDate.now(zone).minusMonths(11).withDayOfMonth(1).atStartOfDay(zone).toInstant().toString()
-        val salesJson = JSONArray(get("/rest/v1/sales?select=id,sold_at,status&business_id=eq.${w.id}&sold_at=gte.$since&limit=10000", token))
+        val salesJson = JSONArray(get("/rest/v1/sales?select=id,sold_at,status,total&business_id=eq.${w.id}&sold_at=gte.$since&limit=10000", token))
         val itemsJson = JSONArray(get("/rest/v1/sale_items?select=product_id,sale_id,quantity,line_total,unit_cost&business_id=eq.${w.id}&limit=20000", token))
         val sales = (0 until salesJson.length()).mapNotNull { i ->
-            salesJson.optJSONObject(i)?.let { ProductAnalysisSale(it.optString("id"), it.optString("sold_at"), it.optString("status")) }
+            salesJson.optJSONObject(i)?.let { ProductAnalysisSale(it.optString("id"), it.optString("sold_at"), it.optString("status"), it.optDouble("total")) }
         }
         val items = (0 until itemsJson.length()).mapNotNull { i ->
             itemsJson.optJSONObject(i)?.let { row ->

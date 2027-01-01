@@ -46,9 +46,9 @@ export async function POST(request: Request) {
   if (subscriptionError || !subscription) return NextResponse.json({ error: "Subscription record not found." }, { status: 404 });
 
   if (action === "suspend") {
-    const { error: updateError } = await admin.from("business_subscriptions").update({ status: "suspended", updated_at: new Date().toISOString() }).eq("id", subscription.id);
+    const { error: updateError } = await admin.from("business_subscriptions").update({ status: "expired", updated_at: new Date().toISOString() }).eq("id", subscription.id);
     if (updateError) return NextResponse.json({ error: "Could not suspend this business." }, { status: 500 });
-    return NextResponse.json({ success: true, message: "Business access suspended." });
+    return NextResponse.json({ success: true, message: "Business access suspended. Restore access to reactivate its subscription." });
   }
 
   const now = new Date();

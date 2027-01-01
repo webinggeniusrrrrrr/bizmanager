@@ -42,7 +42,7 @@ export default function AdminBusinessActions({ businessId, status }: Props) {
   return <div className="admin-business-actions">
     <button type="button" disabled={!!busy} onClick={() => run("activate")}>{busy === "activate" ? "Working…" : "Activate 30 days"}</button>
     <button type="button" disabled={!!busy} onClick={() => run("extend")}>{busy === "extend" ? "Working…" : "Extend 30 days"}</button>
-    {status === "suspended"
+    {status === "expired" || status === "cancelled" || status === "past_due"
       ? <button type="button" disabled={!!busy} onClick={() => run("activate")}>Restore access</button>
       : <button type="button" disabled={!!busy} onClick={() => run("suspend")}>{busy === "suspend" ? "Working…" : "Suspend"}</button>}
     <button type="button" className="danger" disabled={!!busy} onClick={() => run("delete")}>{busy === "delete" ? "Deleting…" : "Delete"}</button>

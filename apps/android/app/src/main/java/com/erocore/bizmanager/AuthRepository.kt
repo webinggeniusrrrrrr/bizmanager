@@ -49,6 +49,11 @@ data class ExpenseRecord(val id:String,val category:String,val description:Strin
 data class ActivityRecord(val id:String,val actorId:String,val action:String,val entityType:String,val details:String,val createdAt:String)
 data class MemberRecord(val id:String,val userId:String,val role:String,val createdAt:String)
 
+data class ProductAnalysisSale(val id: String, val soldAt: String, val status: String)
+data class ProductAnalysisItem(val productId: String?, val saleId: String, val quantity: Double, val lineTotal: Double, val unitCost: Double)
+data class ProductAnalysisSnapshot(val sales: List<ProductAnalysisSale>, val items: List<ProductAnalysisItem>)
+data class PaymentSlipRecord(val id: String, val code: String, val total: Double, val status: String, val createdAt: String, val expiresAt: String)
+
 class AuthRepository(context: Context) {
     private val baseUrl = BuildConfig.SUPABASE_URL
     private val apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
@@ -280,6 +285,60 @@ class AuthRepository(context: Context) {
         val req=Request.Builder().url(baseUrl+"/rest/v1/businesses?id=eq."+w.id).header("apikey",apiKey).header("Authorization","Bearer "+t).header("Content-Type","application/json").patch(body.toString().toRequestBody("application/json".toMediaType())).build()
         execute(req)
     }
+
+    suspend fun loadSubscription(w: BusinessWorkspace): JSONObject = withContext(Dispatchers.IO) {
+        val token = prefs.getString("access_token", null) ?: throw IOException("Please sign in again.")
+        val rows = JSONArray(get("/rest/v1/business_subscriptions?select=plan_code,status,trial_started_at,trial_ends_at,current_period_start,current_period_end&business_id=eq.${w.id}&limit=1", token))
+        rows.optJSONObject(0) ?: JSONObject()
+    }
+
+    suspend fun loadProductAnalysis(w: BusinessWorkspace): ProductAnalysisSnapshot = withContext(Dispatchers.IO) {
+        val token = prefs.getString("access_token", null) ?: throw IOException("Please sign in again.")
+        val zone = java.time.ZoneId.of("Africa/Lagos")
+        val since = java.time.LocalDate.now(zone).minusMonths(11).withDayOfMonth(1).atStartOfDay(zone).toInstant().toString()
+        val salesJson = JSONArray(get("/rest/v1/sales?select=id,sold_at,status&business_id=eq.${w.id}&sold_at=gte.$since&limit=10000", token))
+        val itemsJson = JSONArray(get("/rest/v1/sale_items?select=product_id,sale_id,quantity,line_total,unit_cost&business_id=eq.${w.id}&limit=20000", token))
+        val sales = (0 until salesJson.length()).mapNotNull { i ->
+            salesJson.optJSONObject(i)?.let { ProductAnalysisSale(it.optString("id"), it.optString("sold_at"), it.optString("status")) }
+        }
+        val items = (0 until itemsJson.length()).mapNotNull { i ->
+            itemsJson.optJSONObject(i)?.let { row ->
+                val productId = if (row.isNull("product_id")) null else row.optString("product_id")
+                ProductAnalysisItem(productId, row.optString("sale_id"), row.optDouble("quantity"), row.optDouble("line_total"), row.optDouble("unit_cost"))
+            }
+        }
+        ProductAnalysisSnapshot(sales, items)
+    }
+
+    suspend fun loadPaymentSlips(w: BusinessWorkspace): List<PaymentSlipRecord> = withContext(Dispatchers.IO) {
+        val token = prefs.getString("access_token", null) ?: throw IOException("Please sign in again.")
+        val rows = JSONArray(get("/rest/v1/payment_slips?select=id,slip_code,total,status,created_at,expires_at&business_id=eq.${w.id}&order=created_at.desc&limit=100", token))
+        (0 until rows.length()).mapNotNull { i ->
+            rows.optJSONObject(i)?.let { row ->
+                PaymentSlipRecord(row.optString("id"), row.optString("slip_code"), row.optDouble("total"),
+                    row.optString("status"), row.optString("created_at"), row.optString("expires_at"))
+            }
+        }
+    }
+
+    suspend fun createPaymentSlip(w: BusinessWorkspace, items: List<Pair<String, Double>>): PaymentSlipRecord = withContext(Dispatchers.IO) {
+        val token = prefs.getString("access_token", null) ?: throw IOException("Please sign in again.")
+        if (w.role !in listOf("owner", "manager", "cashier")) throw IOException("You do not have permission to create payment slips.")
+        val lines = JSONArray()
+        items.forEach { (id, quantity) ->
+            lines.put(JSONObject().put("product_id", id).put("quantity", quantity).put("unit_type", "unit").put("size_type", ""))
+        }
+        val result = JSONObject(post("/rest/v1/rpc/create_payment_slip", JSONObject().put("p_business_id", w.id).put("p_items", lines), token))
+        PaymentSlipRecord(result.optString("id"), result.optString("slip_code"), result.optDouble("total"),
+            result.optString("status", "pending"), result.optString("created_at"), result.optString("expires_at"))
+    }
+
+    suspend fun payPaymentSlip(w: BusinessWorkspace, code: String, method: String) = withContext(Dispatchers.IO) {
+        val token = prefs.getString("access_token", null) ?: throw IOException("Please sign in again.")
+        if (w.role !in listOf("owner", "manager", "cashier")) throw IOException("You do not have permission to collect payment.")
+        post("/rest/v1/rpc/pay_payment_slip", JSONObject().put("p_business_id", w.id).put("p_slip_code", code).put("p_payment_method", method), token)
+    }
+
     private fun insert(path:String,json:JSONObject,token:String):String{
         val req=Request.Builder().url(baseUrl+path).header("apikey",apiKey).header("Authorization","Bearer "+token).header("Content-Type","application/json").header("Prefer","return=minimal").post(json.toString().toRequestBody("application/json".toMediaType())).build()
         return execute(req)

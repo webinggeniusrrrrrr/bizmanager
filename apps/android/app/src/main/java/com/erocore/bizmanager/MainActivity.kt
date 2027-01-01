@@ -658,7 +658,8 @@ private fun SalesCheckoutScreen(workspace: BusinessWorkspace, repository: AuthRe
                     Text("Scan barcode / QR code", color = Green, fontWeight = FontWeight.Bold)
                 }
                 if (loading) Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Green) }
-                else if (filtered.isEmpty()) Empty("No available products", "Add products or restock inventory before checkout.", Icons.Default.Inventory2)
+                else if (search.isBlank()) Text("Search by product name, SKU or barcode to display matching products.", color = Muted, fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                else if (filtered.isEmpty()) Empty("No matching products", "Try another product name, SKU or barcode.", Icons.Default.Inventory2)
                 else filtered.forEach { p ->
                     Row(Modifier.fillMaxWidth().clickable {
                         val old = cart.firstOrNull { it.product.id == p.id }

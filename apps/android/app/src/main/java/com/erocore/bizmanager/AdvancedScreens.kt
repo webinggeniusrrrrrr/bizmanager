@@ -39,7 +39,7 @@ private fun advancedMoney(w: BusinessWorkspace, value: Double): String =
         maximumFractionDigits = 2
     }.format(value)
 
-private fun advancedDate(value: String?): String {
+fun advancedDate(value: String?): String {
     if (value.isNullOrBlank() || value == "null") return "Not available"
     return try {
         val date = Instant.parse(value).atZone(ZoneId.of("Africa/Lagos"))
@@ -141,7 +141,7 @@ fun SubscriptionScreen(w: BusinessWorkspace, r: AuthRepository, m: Modifier = Mo
 }
 
 @Composable
-private fun DateLine(label: String, value: String) {
+fun DateLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
         Text(value, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -306,6 +306,11 @@ fun PaymentSlipsScreen(w: BusinessWorkspace, r: AuthRepository, m: Modifier = Mo
         if (mode == "create") {
             item { AdvancedCard("Select products", "Search and tap a product to add it to the slip.") {
                 OutlinedTextField(search, { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search product or SKU") }, leadingIcon = { Icon(Icons.Default.Search, null) })
+                if (search.isBlank()) {
+                    Text("Search by product name or SKU to display matching products.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp))
+                } else if (filtered.isEmpty()) {
+                    Text("No products match your search.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp))
+                }
                 filtered.take(30).forEach { p ->
                     Row(Modifier.fillMaxWidth().clickable { cart = cart + (p.id to ((cart[p.id] ?: 0.0) + 1.0)) }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) { Text(p.name, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 12.sp); Text(p.sku.ifBlank { "No SKU" }, color = Muted, fontSize = 10.sp) }

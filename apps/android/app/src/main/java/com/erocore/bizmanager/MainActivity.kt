@@ -1,8 +1,11 @@
 package com.erocore.bizmanager
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -18,6 +21,10 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import com.google.firebase.messaging.FirebaseMessaging
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
@@ -29,6 +36,7 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = AndroidColor.WHITE
         window.navigationBarColor = AndroidColor.rgb(7, 92, 62)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        requestNotificationPermission()
 
         val root = FrameLayout(this).apply { setBackgroundColor(AndroidColor.WHITE) }
         loadingBar = ProgressBar(this).apply { isIndeterminate = true }
@@ -59,6 +67,7 @@ class MainActivity : ComponentActivity() {
                 }
                 override fun onPageFinished(view: WebView?, url: String?) {
                     loadingBar.visibility = View.GONE
+                    if (url?.startsWith(ADMIN_ORIGIN) == true) registerPushTokenInAdminSession()
                 }
                 override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
                     if (request?.isForMainFrame == true) {
@@ -84,6 +93,29 @@ class MainActivity : ComponentActivity() {
         })
         if (savedInstanceState == null) webView.loadUrl(ADMIN_URL)
         else webView.restoreState(savedInstanceState)
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
+        }
+    }
+
+    private fun registerPushTokenInAdminSession() {
+        FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+            val safeToken = JSONObject.quote(token)
+            val script = """
+                fetch('/api/admin/push-token', {
+                  method: 'POST',
+                  credentials: 'same-origin',
+                  headers: {'Content-Type': 'application/json'},
+                  body: JSON.stringify({token: $safeToken, platform: 'android'})
+                }).catch(() => {});
+            """.trimIndent()
+            webView.evaluateJavascript(script, null)
+        }
     }
 
     private fun showConnectionError() {
@@ -114,6 +146,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val ADMIN_HOST = "bizmanager-two.vercel.app"
+        private const val ADMIN_ORIGIN = "https://bizmanager-two.vercel.app/"
         private const val ADMIN_URL = "https://bizmanager-two.vercel.app/admin/login"
     }
 }

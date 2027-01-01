@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/admin/push-dispatch",
-      "schedule": "* * * * *"
+      "schedule": "0 9 * * *"
     }
   ]
 }

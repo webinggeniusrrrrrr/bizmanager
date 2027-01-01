@@ -13,6 +13,7 @@ const items = [
   { href: "/customers", icon: "♙", label: "Customers & debts", detail: "Contacts and repayments" },
   { href: "/expenses", icon: "−", label: "Expenses", detail: "Business operating costs" },
   { href: "/reports", icon: "↗", label: "Financial reports", detail: "Sales, costs and profit" },
+  { href: "/ai-assistant", icon: "✦", label: "AI business assistant", detail: "Ask questions about your business" },
   { href: "/product-analysis", icon: "◫", label: "Product analysis", detail: "Daily and monthly product performance" },
   { href: "/staff", icon: "♧", label: "Staff management", detail: "Team roles and invitations" },
   { href: "/subscription", icon: "₦", label: "Subscription & billing", detail: "Plans, payments and renewals" },

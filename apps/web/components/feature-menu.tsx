@@ -24,7 +24,7 @@ const items = [
 export default function FeatureMenu() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  if (["/login", "/setup", "/accept-invite"].some((route) => pathname.startsWith(route))) return null;
+  if (["/login", "/setup", "/accept-invite", "/admin"].some((route) => pathname.startsWith(route))) return null;
 
   return (
     <>

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import AdminNotificationBell from "./admin-notification-bell";
 
 const links = [
   ["Overview", "/admin", "⌂"],
@@ -34,7 +35,7 @@ export default function AdminShell({children}:{children:React.ReactNode}) {
       <header className="admin-topbar">
         <button className="admin-menu-toggle" type="button" aria-expanded={menuOpen} aria-controls="admin-drawer" onClick={()=>setMenuOpen(!menuOpen)}><span className="admin-hamburger">☰</span><span>Menu</span></button>
         <div className="admin-topbar-title"><b>Platform administration</b><small>Manage the BizManager platform</small></div>
-        <span className="admin-secure">● Secure admin session</span>
+        <div className="admin-topbar-actions"><AdminNotificationBell/><span className="admin-secure">● Secure admin session</span></div>
       </header>
       {children}
     </main>

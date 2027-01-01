@@ -2,13 +2,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:allowBackup="false"
-        android:label="BizManager"
+        android:label="BizManager Admin"
         android:icon="@drawable/bizmanager_mark"
         android:roundIcon="@drawable/bizmanager_mark"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode" />
         <activity
             android:name=".MainActivity"
             android:exported="true">

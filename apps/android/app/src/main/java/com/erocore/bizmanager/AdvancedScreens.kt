@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -146,6 +147,7 @@ private fun DateLine(label: String, value: String) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProductAnalysisScreen(w: BusinessWorkspace, r: AuthRepository, m: Modifier = Modifier) {
     var products by remember { mutableStateOf(emptyList<InventoryProduct>()) }
@@ -260,6 +262,7 @@ private fun MetricCard(title: String, value: String, modifier: Modifier = Modifi
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PaymentSlipsScreen(w: BusinessWorkspace, r: AuthRepository, m: Modifier = Modifier) {
     var products by remember { mutableStateOf(emptyList<InventoryProduct>()) }
@@ -316,7 +319,7 @@ fun PaymentSlipsScreen(w: BusinessWorkspace, r: AuthRepository, m: Modifier = Mo
                     val p = products.firstOrNull { it.id == id } ?: return@forEach
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) { Text(p.name, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 11.sp); Text(advancedMoney(w, p.sellingPrice * qty), color = Muted, fontSize = 10.sp) }
-                        IconButton(onClick = { cart = cart + (id to (qty - 1).coerceAtLeast(0.0)).takeIf { it.second > 0 } .let { next -> if (next == null) cart - id else cart + next } }) { Icon(Icons.Default.RemoveCircleOutline, "Decrease quantity") }
+                        IconButton(onClick = { val nextQty = qty - 1; cart = if (nextQty <= 0.0) cart - id else cart + (id to nextQty) }) { Icon(Icons.Default.RemoveCircleOutline, "Decrease quantity") }
                         Text(qty.toString(), color = Ink, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         IconButton(onClick = { cart = cart + (id to (qty + 1)) }) { Icon(Icons.Default.AddCircleOutline, "Increase quantity") }
                         IconButton(onClick = { cart = cart - id }) { Icon(Icons.Default.DeleteOutline, "Remove item", tint = Color(0xFFB42318)) }

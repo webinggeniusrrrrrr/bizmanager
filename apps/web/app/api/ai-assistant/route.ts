@@ -45,6 +45,17 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}));
     const question = typeof body.message === "string" ? body.message.trim().slice(0, 1200) : "";
     if (!question) return Response.json({ error: "Type a question to get started." }, { status: 400 });
+    const history = Array.isArray(body.history)
+      ? body.history.slice(-12).filter((entry: any) =>
+          entry && (entry.role === "user" || entry.role === "assistant") && typeof entry.content === "string"
+        ).map((entry: any) => ({ role: entry.role, content: entry.content.slice(0, 1200) }))
+      : [];
+    const previousUserQuestion = [...history].reverse().find((entry: { role: string }) => entry.role === "user")?.content || "";
+    const isFollowUp = /^(and |also |what about|how about|why|explain|tell me more|go on|compare that|which one|what next|then what)/i.test(question)
+      || (question.split(/\\s+/).length <= 4 && /^(last month|this month|this week|that|those|them|it|why|how|more)/i.test(question));
+    const interpretedQuestion = isFollowUp && previousUserQuestion
+      ? `${previousUserQuestion}. Follow-up: ${question}`
+      : question;
 
     const role = String(membership.role);
     const businessId = String(membership.business_id);
@@ -120,7 +131,7 @@ export async function POST(request: Request) {
     const grossProfit = totalSales - cogs;
     const operatingProfit = grossProfit - expenseTotal;
 
-    const q = question.toLowerCase();
+    const q = interpretedQuestion.toLowerCase();
     const isSalesQuestion = /sales|revenue|turnover|income from sales/.test(q);
     const isProductQuestion = /product|item|best.?sell|slow.?sell|fewest|least/.test(q);
     const isDebtQuestion = /debt|owe|owing|outstanding|credit customer|receivable/.test(q);
@@ -166,7 +177,11 @@ export async function POST(request: Request) {
         ? `Your top products by units sold in ${periodLabel}: ${top.map((product, index) => `${index + 1}. ${product.name} — ${product.units} unit(s), ${money(product.revenue)} in recorded sales`).join("; ")}.`
         : "There are no completed sale-item records to rank yet. Once completed sales include item details, I can identify your best-selling products.";
     } else if (isSalesQuestion) {
-      answer = `This month so far, you have ${thisMonth.length} completed sale(s), totalling ${money(currentSales)}. Last month had ${lastMonth.length} completed sale(s), totalling ${money(previousSales)}. The month-on-month sales-value change is ${percentChange(currentSales, previousSales)}. Across ${periodLabel}, completed sales total ${money(totalSales)} from ${completed.length} sale(s).`;
+      const averageOrder = completed.length ? totalSales / completed.length : 0;
+      const lastMonthOnly = /last month|previous month/i.test(question) && !/compare|versus|vs/i.test(question);
+      answer = lastMonthOnly
+        ? `Last month, you recorded ${lastMonth.length} completed sale(s), totalling ${money(previousSales)}. The average sale value across the last 12 months is ${money(averageOrder)}. For comparison, this month so far is ${money(currentSales)} from ${thisMonth.length} completed sale(s).`
+        : `This month so far, you have ${thisMonth.length} completed sale(s), totalling ${money(currentSales)}. Last month had ${lastMonth.length} completed sale(s), totalling ${money(previousSales)}. The month-on-month sales-value change is ${percentChange(currentSales, previousSales)}. Your average completed sale value across ${periodLabel} is ${money(averageOrder)}. Across the period, completed sales total ${money(totalSales)} from ${completed.length} sale(s).`;
     } else if (isAdviceQuestion) {
       const suggestions: string[] = [];
       if (currentSales < previousSales) suggestions.push("Sales value is below last month's total so far; review recent demand and follow up with previous customers.");
@@ -176,12 +191,13 @@ export async function POST(request: Request) {
       if (debts.length) suggestions.push(`Follow up on ${debts.length} outstanding customer account(s), totalling ${money(debtTotal)}.`);
       if (soldProducts.length) suggestions.push(`Keep reliable stock of ${soldProducts.slice(0, 2).map((product) => product.name).join(" and ")}, currently your leading product(s) by units sold.`);
       if (canViewFinancials && expenseTotal > 0) suggestions.push(`Review expense categories against the recorded total of ${money(expenseTotal)} to spot costs that may be controlled.`);
-      answer = `Here are practical areas to review for ${business.name}: ${suggestions.join(" ")} These are data-based prompts, not guarantees; check them against your day-to-day business context.`;
+      if (completed.length === 0) suggestions.push("Record completed sales with item details consistently so future recommendations are based on enough evidence.");
+      answer = `Here are practical areas to review for ${business.name}: ${suggestions.join(" ")} These recommendations are based on recorded activity, not assumptions. I will use the latest available records and the context of this conversation to make follow-up answers more relevant.`;
     } else {
       answer = `I can analyse ${business.name}'s recorded sales, product performance and outstanding customer debts${canViewFinancials ? ", expenses and estimated profit" : ""}. Try asking: “How are my sales performing this month?”, “Which products are selling best?”, “Which products have the fewest sales?”, or “Summarise my outstanding customer debts.”`;
     }
 
-    return Response.json({ answer });
+    return Response.json({ answer, contextUsed: isFollowUp ? "previous conversation" : "current question", dataPeriod: "latest 12 months available" });
   } catch (error) {
     console.error("BizManager AI request failed", error);
     return Response.json({ error: "Something went wrong while analysing your business. Please try again." }, { status: 500 });

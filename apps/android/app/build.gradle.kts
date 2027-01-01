@@ -12,8 +12,8 @@ android {
         applicationId = "com.erocore.bizmanager"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
         buildConfigField("String", "SUPABASE_URL", "\"https://rvtltwfczyjqkazharuu.supabase.co\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_iJrtT-r8EoH1_IbodXlQog_sHdc-raF\"")
     }

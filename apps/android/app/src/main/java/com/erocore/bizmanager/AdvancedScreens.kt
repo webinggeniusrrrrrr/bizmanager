@@ -2,6 +2,7 @@ package com.erocore.bizmanager
 
 import android.content.Intent
 import android.net.Uri
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -277,6 +278,7 @@ fun PaymentSlipsScreen(w: BusinessWorkspace, r: AuthRepository, m: Modifier = Mo
     var error by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     fun reload() {
         scope.launch {
             loading = true
@@ -350,6 +352,26 @@ fun PaymentSlipsScreen(w: BusinessWorkspace, r: AuthRepository, m: Modifier = Mo
                     else if (found.expiresAt.isNotBlank() && runCatching { Instant.parse(found.expiresAt).isBefore(Instant.now()) }.getOrDefault(false)) error = "This payment slip has expired."
                     else { selected = found; error = "" }
                 }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Green)) { Text("Find slip") }
+                OutlinedButton(
+                    onClick = {
+                        GmsBarcodeScanning.getClient(context).startScan()
+                            .addOnSuccessListener { barcode ->
+                                val scanned = barcode.rawValue.orEmpty().trim()
+                                code = scanned
+                                val found = slips.firstOrNull { it.code.equals(scanned, true) }
+                                if (found == null) error = "No payment slip matches the scanned code."
+                                else if (found.status != "pending") error = "This slip is already ${found.status}."
+                                else if (found.expiresAt.isNotBlank() && runCatching { Instant.parse(found.expiresAt).isBefore(Instant.now()) }.getOrDefault(false)) error = "This payment slip has expired."
+                                else { selected = found; error = "" }
+                            }
+                            .addOnFailureListener { error = it.message ?: "Unable to scan the payment slip." }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.QrCodeScanner, null, tint = Green)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Scan barcode / QR code", color = Green)
+                }
             } }
             selected?.let { slip ->
                 item { AdvancedCard("Confirm payment", "Slip code: ${slip.code}") {

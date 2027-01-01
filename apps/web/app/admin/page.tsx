@@ -47,14 +47,6 @@ export default async function AdminPage() {
       <article className="admin-metric"><span>Successful payments</span><strong>{money(revenueKobo)}</strong><small>From {payments.filter((p)=>p.status==="success").length} successful records</small></article>
     </div>
     <div className="admin-status-strip"><span><b>{trialing}</b> active free trials</span><span><b>{expired}</b> expired or suspended</span><span><b>{payments.length}</b> recent payment records</span></div>
-    <section className="admin-quick-pages">
-      <h2>Admin management</h2><p>Open a dedicated workspace to manage each part of the platform.</p>
-      <div className="admin-quick-grid">
-        <Link href="/admin/businesses"><span>▣</span><b>Businesses</b><small>View workspaces and manage access</small></Link>
-        <Link href="/admin/subscriptions"><span>◷</span><b>Subscriptions</b><small>Review plans, trials and renewals</small></Link>
-        <Link href="/admin/payments"><span>₦</span><b>Payments</b><small>Check payment records and status</small></Link>
-      </div>
-    </section>
     <p className="admin-footnote">Admin access is restricted to approved email addresses. Workspace deletion permanently removes its records.</p>
   </div>;
 }

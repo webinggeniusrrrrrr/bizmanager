@@ -15,7 +15,7 @@ export default function AdminShell({children}:{children:React.ReactNode}) {
   const [menuOpen,setMenuOpen]=useState(false);
   const login=pathname==="/admin/login";
   if(login) return <>{children}</>;
-  const nav = <nav aria-label="Admin features">{links.map(([label,href,icon],i)=><Link key={label} href={href} onClick={()=>setMenuOpen(false)} className={i===0&&pathname==="/admin"?"active":""}><span>{icon}</span>{label}</Link>)}</nav>;
+  const nav = <nav aria-label="Admin features">{links.map(([label,href,icon],i)=><Link key={label} href={href} onClick={()=>setMenuOpen(false)} className={(i===0&&pathname==="/admin")||(i>0&&pathname.startsWith(href.split("#")[0]))?"active":""}><span>{icon}</span>{label}</Link>)}</nav>;
   return <div className="admin-shell">
     <aside className="admin-sidebar">
       <Link href="/admin" className="admin-brand"><img src="/bizmanager-logo.png" alt="" width="38" height="38"/> <span>BizManager<small>ADMIN CONTROL</small></span></Link>

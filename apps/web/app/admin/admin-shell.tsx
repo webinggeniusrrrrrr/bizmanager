@@ -10,6 +10,7 @@ const links = [
   ["Subscriptions", "/admin/subscriptions", "◷"],
   ["Payments", "/admin/payments", "₦"],
   ["Alerts", "/admin/alerts", "♢"],
+  ["Business messages", "/admin/messages", "✉"],
   ["Analytics", "/admin/analytics", "▥"],
   ["System health", "/admin/health", "♥"],
   ["Admin AI", "/admin/ai", "✧"],

@@ -3,12 +3,10 @@ package com.erocore.bizmanager
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Color as AndroidColor
-import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.webkit.CookieManager
-import android.webkit.SafeBrowsingResponse
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -23,7 +21,7 @@ import androidx.activity.OnBackPressedCallback
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
-    private lateinit var progress: ProgressBar
+    private lateinit var loadingBar: ProgressBar
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,9 +30,8 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = AndroidColor.rgb(7, 92, 62)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
 
-        val root = FrameLayout(this).apply {
-            setBackgroundColor(AndroidColor.WHITE)
-        }
+        val root = FrameLayout(this).apply { setBackgroundColor(AndroidColor.WHITE) }
+        loadingBar = ProgressBar(this).apply { isIndeterminate = true }
         webView = WebView(this).apply {
             setBackgroundColor(AndroidColor.WHITE)
             settings.javaScriptEnabled = true
@@ -57,39 +54,26 @@ class MainActivity : ComponentActivity() {
                     }
                     return true
                 }
-
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                    progress.visibility = View.VISIBLE
+                    loadingBar.visibility = View.VISIBLE
                 }
-
                 override fun onPageFinished(view: WebView?, url: String?) {
-                    progress.visibility = View.GONE
+                    loadingBar.visibility = View.GONE
                 }
-
-                override fun onReceivedError(
-                    view: WebView?,
-                    request: WebResourceRequest?,
-                    error: WebResourceError?
-                ) {
+                override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
                     if (request?.isForMainFrame == true) {
-                        progress.visibility = View.GONE
+                        loadingBar.visibility = View.GONE
                         showConnectionError()
                     }
                 }
             }
             webChromeClient = WebChromeClient()
         }
-        progress = ProgressBar(this).apply {
-            isIndeterminate = true
-        }
         root.addView(webView, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
         ))
-        root.addView(progress, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.CENTER
+        root.addView(loadingBar, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER
         ))
         setContentView(root)
 
@@ -98,23 +82,19 @@ class MainActivity : ComponentActivity() {
                 if (webView.canGoBack()) webView.goBack() else finish()
             }
         })
-
-        if (savedInstanceState == null) {
-            webView.loadUrl(ADMIN_URL)
-        } else {
-            webView.restoreState(savedInstanceState)
-        }
+        if (savedInstanceState == null) webView.loadUrl(ADMIN_URL)
+        else webView.restoreState(savedInstanceState)
     }
 
     private fun showConnectionError() {
         val message = TextView(this).apply {
-            text = "Unable to load BizManager Admin.\n\nCheck your internet connection and reopen the app."
+            text = "Unable to load BizManager Admin.\n\nCheck your internet connection and tap here to retry."
             textSize = 16f
             setTextColor(AndroidColor.rgb(23, 37, 31))
             gravity = Gravity.CENTER
             setPadding(36, 36, 36, 36)
             setBackgroundColor(AndroidColor.WHITE)
-            setOnClickListener { webView.loadUrl(ADMIN_URL) }
+            setOnClickListener { setContentView(webView); webView.loadUrl(ADMIN_URL) }
         }
         setContentView(message)
     }

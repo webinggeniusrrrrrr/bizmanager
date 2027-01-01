@@ -5,9 +5,9 @@ import { useState } from "react";
 
 const links = [
   ["Overview", "/admin", "▦"],
-  ["Businesses", "/admin#businesses", "▣"],
-  ["Subscriptions", "/admin#subscriptions", "◷"],
-  ["Payments", "/admin#payments", "₦"],
+  ["Businesses", "/admin/businesses", "▣"],
+  ["Subscriptions", "/admin/subscriptions", "◷"],
+  ["Payments", "/admin/payments", "₦"],
 ];
 
 export default function AdminShell({children}:{children:React.ReactNode}) {

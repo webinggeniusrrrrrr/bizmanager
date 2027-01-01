@@ -52,6 +52,10 @@ private val pages = listOf(
     Page("Financial reports", "Sales, costs and profit", Icons.Default.Assessment),
     Page("Staff management", "Team roles and invitations", Icons.Default.Groups),
     Page("Staff activity history", "Track workspace changes", Icons.Default.History),
+    Page("Payment slips", "Create and collect barcode slips", Icons.Default.ReceiptLong),
+    Page("Product analysis", "Product sales performance", Icons.Default.Assessment),
+    Page("AI Assistant", "Business insights and answers", Icons.Default.Lightbulb),
+    Page("Subscription", "Trial and billing dates", Icons.Default.CreditCard),
     Page("Business settings", "Profile and receipt preferences", Icons.Default.Settings)
 )
 
@@ -287,6 +291,10 @@ private fun WorkspaceApp(workspace: BusinessWorkspace, repository: AuthRepositor
                 "Financial reports" -> ReportsScreen(workspace, repository, Modifier.padding(padding))
                 "Staff management" -> StaffScreen(workspace, repository, Modifier.padding(padding))
                 "Staff activity history" -> ActivityScreen(workspace, repository, Modifier.padding(padding))
+                "Payment slips" -> PaymentSlipsScreen(workspace, repository, Modifier.padding(padding))
+                "Product analysis" -> ProductAnalysisScreen(workspace, repository, Modifier.padding(padding))
+                "AI Assistant" -> BusinessAssistantScreen(workspace, repository, Modifier.padding(padding))
+                "Subscription" -> SubscriptionScreen(workspace, repository, Modifier.padding(padding))
                 "Business settings" -> BusinessSettingsScreen(workspace, repository, Modifier.padding(padding))
                 else -> Dashboard(workspace, repository, Modifier.padding(padding))
             }

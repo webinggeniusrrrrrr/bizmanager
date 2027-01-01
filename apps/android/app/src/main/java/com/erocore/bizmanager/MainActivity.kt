@@ -23,7 +23,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONObject
@@ -36,16 +38,28 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Keep the WebView below the system status bar. Without this, newer Android
-        // versions draw the page edge-to-edge and the page header sits underneath
-        // the clock, connectivity and battery indicators.
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        // Draw edge-to-edge, then explicitly inset the app content. This is reliable
+        // on Android 15+ where the system enforces edge-to-edge for newer target SDKs.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = AndroidColor.WHITE
         window.navigationBarColor = AndroidColor.rgb(7, 92, 62)
         WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = true
+        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = false
         requestNotificationPermission()
 
-        val root = FrameLayout(this).apply { setBackgroundColor(AndroidColor.WHITE) }
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(AndroidColor.WHITE)
+            clipToPadding = false
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, windowInsets ->
+            val insets = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            // Reserve the status-bar, cutout and navigation-bar areas so the WebView
+            // cannot render its header underneath Android's system indicators.
+            view.setPadding(insets.left, insets.top, insets.right, insets.bottom)
+            windowInsets
+        }
         loadingBar = ProgressBar(this).apply { isIndeterminate = true }
         webView = WebView(this).apply {
             setBackgroundColor(AndroidColor.WHITE)
@@ -92,6 +106,7 @@ class MainActivity : ComponentActivity() {
             FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER
         ))
         setContentView(root)
+        ViewCompat.requestApplyInsets(root)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {

@@ -23,6 +23,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONObject
 
@@ -33,9 +35,14 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Keep the WebView below the system status bar. Without this, newer Android
+        // versions draw the page edge-to-edge and the page header sits underneath
+        // the clock, connectivity and battery indicators.
+        WindowCompat.setDecorFitsSystemWindows(window, true)
         window.statusBarColor = AndroidColor.WHITE
         window.navigationBarColor = AndroidColor.rgb(7, 92, 62)
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = true
         requestNotificationPermission()
 
         val root = FrameLayout(this).apply { setBackgroundColor(AndroidColor.WHITE) }

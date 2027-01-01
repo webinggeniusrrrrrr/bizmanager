@@ -75,6 +75,7 @@ private fun BizManagerApp(repository: AuthRepository) {
     var loading by remember { mutableStateOf(true) }
     var signedIn by remember { mutableStateOf(false) }
     var workspace by remember { mutableStateOf<BusinessWorkspace?>(null) }
+    var workspaceAccess by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
@@ -82,6 +83,7 @@ private fun BizManagerApp(repository: AuthRepository) {
             val restored = repository.restoreSession()
             if (restored) {
                 workspace = repository.loadWorkspace()
+                workspaceAccess = workspace?.let { repository.hasWorkspaceAccess(it) } ?: false
                 signedIn = true
             }
         } catch (_: Exception) {
@@ -108,6 +110,7 @@ private fun BizManagerApp(repository: AuthRepository) {
                         } else {
                             val loadedWorkspace = repository.loadWorkspace()
                             workspace = loadedWorkspace
+                            workspaceAccess = loadedWorkspace?.let { repository.hasWorkspaceAccess(it) } ?: false
                             signedIn = true
                             result.message
                         }
@@ -129,10 +132,57 @@ private fun BizManagerApp(repository: AuthRepository) {
                     scope.launch { repository.signOut(); signedIn = false; workspace = null }
                 }
             )
+            !workspaceAccess -> SubscriptionGateScreen(workspace!!, repository, onSignOut = {
+                scope.launch { repository.signOut(); signedIn = false; workspace = null; workspaceAccess = false }
+            })
             else -> WorkspaceApp(workspace!!, repository, onSignOut = {
                 scope.launch { repository.signOut(); signedIn = false; workspace = null }
             })
         }
+    }
+}
+
+@Composable
+private fun SubscriptionGateScreen(workspace: BusinessWorkspace, repository: AuthRepository, onSignOut: () -> Unit) {
+    val context = LocalContext.current
+    var details by remember { mutableStateOf<org.json.JSONObject?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+    LaunchedEffect(workspace.id) {
+        try { details = repository.loadSubscription(workspace) }
+        catch (e: Exception) { error = e.message ?: "Subscription status could not be checked." }
+        finally { loading = false }
+    }
+    val trialEnd = details?.optString("trial_ends_at")
+    val paidEnd = details?.optString("current_period_end")
+    Column(
+        Modifier.fillMaxSize().background(Canvas).verticalScroll(rememberScrollState()).padding(22.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(Icons.Default.Lock, null, tint = Green, modifier = Modifier.size(48.dp))
+        Spacer(Modifier.height(16.dp))
+        Text("Subscription required", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Your BizManager workspace is currently paused because its free trial or paid subscription has expired.", color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.height(18.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("One plan · ₦15,000 / 30 days", color = DeepGreen, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("New business workspaces receive one 7-day free trial. A successful payment restores access for 30 days.", color = Muted, fontSize = 12.sp)
+                DateLine("Free trial expires", advancedDate(trialEnd))
+                DateLine("Paid subscription expires", advancedDate(paidEnd))
+                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Green)
+                if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 11.sp)
+                Button(
+                    onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://bizmanager-two.vercel.app/subscription"))) },
+                    enabled = workspace.role == "owner" && !loading,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Green)
+                ) { Text(if (workspace.role == "owner") "Renew subscription" else "Only the business owner can renew") }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        TextButton(onClick = onSignOut) { Text("Sign out") }
     }
 }
 

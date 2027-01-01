@@ -292,6 +292,26 @@ class AuthRepository(context: Context) {
         rows.optJSONObject(0) ?: JSONObject()
     }
 
+    suspend fun hasWorkspaceAccess(w: BusinessWorkspace): Boolean = withContext(Dispatchers.IO) {
+        val details = loadSubscription(w)
+        val now = java.time.Instant.now()
+        val status = details.optString("status", "expired")
+        val trialEnd = details.optString("trial_ends_at")
+        val paidEnd = details.optString("current_period_end")
+        val trialValid = status == "trialing" && trialEnd.isNotBlank() &&
+            runCatching { java.time.Instant.parse(trialEnd).isAfter(now) }.getOrDefault(false)
+        val paidValid = status == "active" && paidEnd.isNotBlank() &&
+            runCatching { java.time.Instant.parse(paidEnd).isAfter(now) }.getOrDefault(false)
+        trialValid || paidValid
+    }
+
+    fun loadAssistantHistory(businessId: String): String =
+        prefs.getString("assistant_history_$businessId", "[]") ?: "[]"
+
+    fun saveAssistantHistory(businessId: String, value: String) {
+        prefs.edit().putString("assistant_history_$businessId", value.take(24000)).apply()
+    }
+
     suspend fun loadProductAnalysis(w: BusinessWorkspace): ProductAnalysisSnapshot = withContext(Dispatchers.IO) {
         val token = prefs.getString("access_token", null) ?: throw IOException("Please sign in again.")
         val zone = java.time.ZoneId.of("Africa/Lagos")

@@ -419,8 +419,9 @@ fun BusinessAssistantScreen(w: BusinessWorkspace, r: AuthRepository, m: Modifier
     var dashboard by remember { mutableStateOf<DashboardSnapshot?>(null) }
     var products by remember { mutableStateOf(emptyList<InventoryProduct>()) }
     var debts by remember { mutableStateOf(emptyList<DebtRow>()) }
+    var expenses by remember { mutableStateOf(emptyList<ExpenseRecord>()) }
     var analysis by remember { mutableStateOf<ProductAnalysisSnapshot?>(null) }
-    var messages by remember { mutableStateOf(listOf<ChatLine>()) }
+    var messages by remember { mutableStateOf(emptyList<ChatLine>()) }
     var input by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var sending by remember { mutableStateOf(false) }
@@ -428,44 +429,93 @@ fun BusinessAssistantScreen(w: BusinessWorkspace, r: AuthRepository, m: Modifier
     val scope = rememberCoroutineScope()
     LaunchedEffect(w.id) {
         try {
+            val saved = org.json.JSONArray(r.loadAssistantHistory(w.id))
+            messages = (0 until saved.length()).mapNotNull { i ->
+                saved.optJSONObject(i)?.let { ChatLine(it.optBoolean("fromUser"), it.optString("text")) }
+            }.takeLast(30)
             dashboard = r.loadDashboard(w)
             products = r.loadProducts(w)
             debts = r.loadDebts(w)
+            expenses = r.loadExpenses(w)
             analysis = r.loadProductAnalysis(w)
         } catch (e: Exception) { error = e.message ?: "Business insights could not be loaded." }
         finally { loading = false }
     }
+    LaunchedEffect(messages, w.id) {
+        val saved = org.json.JSONArray()
+        messages.takeLast(30).forEach { line ->
+            saved.put(org.json.JSONObject().put("fromUser", line.fromUser).put("text", line.text))
+        }
+        r.saveAssistantHistory(w.id, saved.toString())
+    }
     fun answer(question: String): String {
         val q = question.lowercase(Locale.ROOT)
         val d = dashboard ?: return "I could not load your latest business records. Please refresh and try again."
+        val completedSales = analysis?.sales.orEmpty().filter { it.status == "completed" }
+        val completedIds = completedSales.map { it.id }.toSet()
+        val soldItems = analysis?.items.orEmpty().filter { it.saleId in completedIds }
+        val salesTotal = completedSales.sumOf { sale ->
+            // Item totals are used where available; dashboard totals provide the authoritative monthly figure.
+            soldItems.filter { it.saleId == sale.id }.sumOf { it.lineTotal }
+        }
+        val ranked = soldItems.groupBy { it.productId ?: "" }.map { (id, lines) ->
+            val product = products.firstOrNull { it.id == id }
+            Triple(product?.name ?: "Unknown product", lines.sumOf { it.quantity }, lines.sumOf { it.lineTotal })
+        }.sortedByDescending { it.second }
+        val noSales = products.filter { p -> soldItems.none { it.productId == p.id } }
+        val debtTotal = debts.sumOf { it.balance }
+        val expenseTotal = expenses.sumOf { it.amount }
+        val cogs = soldItems.sumOf { it.quantity * it.unitCost }
+        val gross = salesTotal - cogs
+        val operating = gross - expenseTotal
+        val canSeeFinance = w.role in listOf("owner", "manager")
         return when {
-            listOf("sale", "revenue", "income", "turnover").any { it in q } ->
-                "Your recorded sales today are ${advancedMoney(w, d.todaySales)} across ${d.todayCount} completed sale(s). This month: ${advancedMoney(w, d.monthSales)} across ${d.monthCount} sale(s)."
-            listOf("expense", "cost", "profit").any { it in q } -> if (w.role in listOf("owner", "manager")) {
-                "Recorded expenses today are ${advancedMoney(w, d.todayExpenses)} and this month are ${advancedMoney(w, d.monthExpenses)}. Based on recorded sales less recorded expenses, this month's simple estimate is ${advancedMoney(w, d.monthSales - d.monthExpenses)}. It is not a full accounting profit calculation."
-            } else "Expense and profit summaries are restricted to owners and managers in this workspace."
-            listOf("debt", "owe", "customer balance", "outstanding").any { it in q } ->
-                "You have ${debts.size} open customer debt record(s), with a combined outstanding balance of ${advancedMoney(w, debts.sumOf { it.balance })}."
+            listOf("debt", "owe", "customer balance", "outstanding", "receivable").any { it in q } ->
+                if (debts.isEmpty()) "There are no open or partially paid customer debt accounts recorded right now."
+                else "You have ${debts.size} open or partially paid customer debt account(s), with a combined outstanding balance of ${advancedMoney(w, debtTotal)}. Review older balances and record each repayment when received."
+            listOf("profit", "margin", "loss").any { it in q } ->
+                if (!canSeeFinance) "Profit and expense summaries are restricted to business owners and managers."
+                else "Across the available product sales records, estimated sales revenue is ${advancedMoney(w, salesTotal)}, estimated cost of goods sold is ${advancedMoney(w, cogs)}, and gross profit is ${advancedMoney(w, gross)}. Recorded expenses total ${advancedMoney(w, expenseTotal)}, giving estimated operating profit of ${advancedMoney(w, operating)}. These are estimates based on available records, not audited accounts."
+            listOf("expense", "spending", "cost").any { it in q } ->
+                if (!canSeeFinance) "Expense summaries are restricted to business owners and managers."
+                else if (expenses.isEmpty()) "No business expenses have been recorded in the available expense history."
+                else "Recorded expenses total ${advancedMoney(w, expenseTotal)} across ${expenses.size} entries. Check the expense report for the dates and categories before making cost decisions."
+            listOf("fewest", "least", "slow", "not selling", "zero sales").any { it in q } ->
+                "Products with no matching completed sale-item records in the available analysis period: " +
+                    (noSales.take(8).joinToString { it.name }.ifBlank { "none" }) +
+                    (if (ranked.isEmpty()) ". No completed product sales were found." else ". Lowest recorded sellers: " + ranked.takeLast(5).reversed().joinToString { "${it.first} (${it.second.toLong()} units)" } + ".")
+            listOf("best", "top", "popular", "selling product", "highest").any { it in q } ->
+                if (ranked.isEmpty()) "There are no completed product sale records to rank yet."
+                else "Your leading products by units sold are: " + ranked.take(5).joinToString { "${it.first} — ${it.second.toLong()} unit(s), ${advancedMoney(w, it.third)} recorded sales" } + "."
             listOf("low stock", "stock", "inventory", "reorder").any { it in q } ->
-                if (d.lowStock.isEmpty()) "There are no products currently below their low-stock thresholds."
-                else "Products at or below their low-stock thresholds: " + d.lowStock.take(8).joinToString { "${it.first} (${it.second})" } + "."
-            listOf("best", "top product", "selling product", "popular").any { it in q } -> {
-                val saleMap = analysis?.sales?.associateBy { it.id }.orEmpty()
-                val ranked = analysis?.items.orEmpty().filter { line -> saleMap[line.saleId]?.status == "completed" }
-                    .groupBy { it.productId ?: "" }.map { (id, lines) -> (products.firstOrNull { it.id == id }?.name ?: "Unknown product") to lines.sumOf { it.quantity } }
-                    .sortedByDescending { it.second }
-                if (ranked.isEmpty()) "I could not find completed product sales yet."
-                else "Your best-selling products by recorded units are: " + ranked.take(5).joinToString { "${it.first} (${it.second.toLong()} units)" } + "."
-            }
+                if (d.lowStock.isEmpty()) "There are no products currently at or below their low-stock thresholds."
+                else "Products at or below their low-stock thresholds: " + d.lowStock.take(10).joinToString { "${it.first} (${it.second})" } + "."
+            listOf("sales", "revenue", "income", "turnover").any { it in q } ->
+                "Sales today are ${advancedMoney(w, d.todaySales)} from ${d.todayCount} completed sale(s). This month so far: ${advancedMoney(w, d.monthSales)} from ${d.monthCount} completed sale(s). Use Financial reports for the full date-range breakdown."
             listOf("how many product", "product count", "number of product").any { it in q } ->
                 "You currently have ${d.productCount} active product(s) in your business workspace."
-            else -> "I can summarize your sales, recorded expenses (for owners and managers), customer debts, low-stock products and best-selling items. Try asking: “How are my sales this month?”"
+            listOf("improve", "recommend", "advice", "focus", "grow").any { it in q } -> {
+                val tips = mutableListOf<String>()
+                if (d.lowStock.isNotEmpty()) tips += "Review replenishment for ${d.lowStock.size} low-stock product(s)."
+                if (noSales.isNotEmpty()) tips += "Check the visibility, pricing and demand for ${noSales.size} active product(s) with no matching sales."
+                if (debts.isNotEmpty()) tips += "Follow up on ${debts.size} outstanding customer account(s), totalling ${advancedMoney(w, debtTotal)}."
+                if (ranked.isNotEmpty()) tips += "Keep reliable stock of ${ranked.take(2).joinToString { it.first }}, currently leading by units sold."
+                if (canSeeFinance && expenses.isNotEmpty()) tips += "Review recorded expenses against sales and gross profit."
+                if (tips.isEmpty()) tips += "Continue recording sales and expenses consistently so future insights can use reliable records."
+                "Practical areas to review for ${w.name}: " + tips.joinToString(" ") + " These suggestions are based on recorded workspace activity."
+            }
+            else -> "I can analyse your sales, product performance, low stock, outstanding customer debts, and (for owners and managers) expenses and estimated profit. Try: “How are my sales performing?”, “Which products sell best?”, “Which products have the fewest sales?”, or “Summarise outstanding debts.”"
         }
     }
     Column(m.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        AdvancedHeading("BizManager AI", "Ask questions about your recorded business activity and get quick summaries.")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            listOf("Sales this month?", "Any low stock?", "Outstanding debts?").forEach { suggestion ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                AdvancedHeading("BizManager AI", "Business insights based on your latest recorded activity.")
+            }
+            TextButton(onClick = { messages = emptyList() }, enabled = messages.isNotEmpty() && !sending) { Text("Clear chat") }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Sales this month?", "Best-selling products?", "Outstanding debts?", "How can I improve?").forEach { suggestion ->
                 SuggestionChip(onClick = { input = suggestion }, label = { Text(suggestion, fontSize = 9.sp) })
             }
         }
@@ -473,7 +523,7 @@ fun BusinessAssistantScreen(w: BusinessWorkspace, r: AuthRepository, m: Modifier
             LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (messages.isEmpty()) item {
                     Text("Welcome to your business assistant", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("Insights are calculated from the latest available workspace records. Chat responses are not a substitute for checking your reports.", color = Muted, fontSize = 11.sp)
+                    Text("Ask about sales trends, product performance, debts, expenses or profit. Up to 30 recent messages are saved securely on this device to support follow-up questions.", color = Muted, fontSize = 11.sp)
                 }
                 items(messages) { line ->
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (line.fromUser) Alignment.End else Alignment.Start) {
@@ -481,7 +531,7 @@ fun BusinessAssistantScreen(w: BusinessWorkspace, r: AuthRepository, m: Modifier
                         Text(line.text, color = Ink, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(0.92f).background(if (line.fromUser) Mint else Canvas, RoundedCornerShape(12.dp)).padding(11.dp))
                     }
                 }
-                if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = Green) }
+                if (loading || sending) item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = Green) }
                 if (error.isNotBlank()) item { Text(error, color = Color(0xFFB42318), fontSize = 10.sp) }
             }
         }
@@ -489,15 +539,19 @@ fun BusinessAssistantScreen(w: BusinessWorkspace, r: AuthRepository, m: Modifier
             OutlinedTextField(input, { input = it.take(1200) }, modifier = Modifier.weight(1f), placeholder = { Text("Ask about your business...") }, maxLines = 3, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text))
             IconButton(enabled = input.isNotBlank() && !loading && !sending, onClick = {
                 val question = input.trim()
+                val previous = messages.takeLast(12).lastOrNull { it.fromUser }?.text
                 messages = messages + ChatLine(true, question)
                 input = ""
                 sending = true
                 scope.launch {
-                    val reply = answer(question)
-                    messages = messages + ChatLine(false, reply)
+                    val interpreted = if (question.split(Regex("\\s+")).size <= 4 && previous != null &&
+                        question.lowercase(Locale.ROOT).matches(Regex("(?i)(and|also|why|how|more|that|those|them|it|last month|this month).*"))) "$previous. Follow-up: $question" else question
+                    val reply = answer(interpreted)
+                    messages = (messages + ChatLine(false, reply)).takeLast(30)
                     sending = false
                 }
             }) { Icon(Icons.Default.Send, "Send question", tint = Green) }
         }
+        Text("Figures are estimates from available records. Verify important totals in Financial reports.", color = Muted, fontSize = 9.sp)
     }
 }

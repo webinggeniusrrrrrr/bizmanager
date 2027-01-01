@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getNgnExchangeRate } from "@/lib/currency";
+import BusinessNotificationBell from "./business-notification-bell";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -79,7 +80,7 @@ export default async function DashboardPage() {
   return <main className="workspace-page dashboard-page">
     <header className="workspace-header">
       <Link href="/" className="auth-brand"><img className="brand-logo" src="/bizmanager-logo.png" alt="BizManager logo" width="40" height="40" /><span>BizManager<small>EROCORE TECHNOLOGIES</small></span></Link>
-      <form action={signOut}><button className="secondary-button">Sign out</button></form>
+      <div className="business-header-actions"><BusinessNotificationBell /><form action={signOut}><button className="secondary-button">Sign out</button></form></div>
     </header>
     <section className="dashboard-content">
       <div className="dashboard-heading">

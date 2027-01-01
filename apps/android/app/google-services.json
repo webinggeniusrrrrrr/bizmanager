@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "248454396270",
+    "firebase_url": "https://database-35dcc-default-rtdb.firebaseio.com",
+    "project_id": "database-35dcc",
+    "storage_bucket": "database-35dcc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:248454396270:android:eb1d1e75dd696f139b297f",
+        "android_client_info": {
+          "package_name": "com.erocore.bizmanager"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAZVnIUTEDB9Kf3WS-PpJwdFC5gvcjHqMk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

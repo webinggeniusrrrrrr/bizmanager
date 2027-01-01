@@ -47,21 +47,14 @@ export default async function AdminPage() {
       <article className="admin-metric"><span>Successful payments</span><strong>{money(revenueKobo)}</strong><small>From {payments.filter((p)=>p.status==="success").length} successful records</small></article>
     </div>
     <div className="admin-status-strip"><span><b>{trialing}</b> active free trials</span><span><b>{expired}</b> expired or suspended</span><span><b>{payments.length}</b> recent payment records</span></div>
-    <section className="admin-section" id="businesses"><div className="admin-section-heading"><div><h2>Business management</h2><p>Manage workspace access and subscription status.</p></div><span>{businesses.length} listed</span></div>
-      <div className="table-wrap"><table className="data-table admin-business-table"><thead><tr><th>Business</th><th>Registered</th><th>Status</th><th>Access expires</th><th>Actions</th></tr></thead><tbody>
-      {businesses.map((business)=>{const sub=subscriptionByBusiness.get(business.id);const expiry=sub?.status==="trialing"?sub.trial_ends_at:sub?.current_period_end;return <tr key={business.id}><td><strong>{business.name||"Unnamed business"}</strong><small className="admin-id">{business.id}</small></td><td>{date(business.created_at)}</td><td><span className="status-pill">{sub?.status||"no subscription"}</span></td><td>{date(expiry||null)}</td><td><AdminBusinessActions businessId={business.id} status={sub?.status||"unknown"}/></td></tr>;})}
-      {!businesses.length&&<tr><td colSpan={5}>No businesses found.</td></tr>}</tbody></table></div>
+    <section className="admin-quick-pages">
+      <h2>Admin management</h2><p>Open a dedicated workspace to manage each part of the platform.</p>
+      <div className="admin-quick-grid">
+        <Link href="/admin/businesses"><span>▣</span><b>Businesses</b><small>View workspaces and manage access</small></Link>
+        <Link href="/admin/subscriptions"><span>◷</span><b>Subscriptions</b><small>Review plans, trials and renewals</small></Link>
+        <Link href="/admin/payments"><span>₦</span><b>Payments</b><small>Check payment records and status</small></Link>
+      </div>
     </section>
-    <details className="admin-collapsible" id="subscriptions"><summary><span><b>Subscription records</b><small>Review plans, trials and renewal dates</small></span><em>{subscriptions.length} records</em></summary>
-      <div className="table-wrap"><table className="data-table"><thead><tr><th>Business</th><th>Plan</th><th>Status</th><th>Trial expires</th><th>Paid expires</th></tr></thead><tbody>
-      {subscriptions.map((item)=><tr key={item.id}><td>{businessNames.get(item.business_id)||"Business workspace"}</td><td>{item.plan_code==="business_plus"?"₦15,000 / 30 days":item.plan_code.replaceAll("_"," ")}</td><td><span className="status-pill">{item.status}</span></td><td>{date(item.trial_ends_at)}</td><td>{date(item.current_period_end)}</td></tr>)}
-      {!subscriptions.length&&<tr><td colSpan={5}>No subscription records found.</td></tr>}</tbody></table></div>
-    </details>
-    <details className="admin-collapsible" id="payments"><summary><span><b>Payment history</b><small>Review recent Paystack payment records</small></span><em>{payments.length} records</em></summary>
-      <div className="table-wrap"><table className="data-table"><thead><tr><th>Business</th><th>Amount</th><th>Status</th><th>Reference</th><th>Paid / created</th></tr></thead><tbody>
-      {payments.map((item)=><tr key={item.id}><td>{businessNames.get(item.business_id)||"Business workspace"}</td><td>{money(Number(item.amount_kobo||0))}</td><td><span className="status-pill">{item.status}</span></td><td>{item.reference}</td><td>{date(item.paid_at||item.created_at)}</td></tr>)}
-      {!payments.length&&<tr><td colSpan={5}>No payment records found.</td></tr>}</tbody></table></div>
-    </details>
     <p className="admin-footnote">Admin access is restricted to approved email addresses. Workspace deletion permanently removes its records.</p>
   </div>;
 }
